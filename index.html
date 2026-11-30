@@ -3,306 +3,605 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>معرض أولاد العبد للأجهزة الكهربائية - إدارة المخزن والمبيعات</title>
+  <title>معرض أولاد العبد للأجهزة الكهربائية والمنزلية</title>
+  <link rel="manifest" href="manifest.json">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
-      theme: { extend: { fontFamily: { sans: ['Cairo', 'sans-serif'] } } }
+      theme: {
+        extend: { fontFamily: { sans: ['Cairo', 'sans-serif'] } }
+      }
     }
   </script>
   <style>
-    body { font-family: 'Cairo', sans-serif; }
-    .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 5px; }
-    input[type=number]::-webkit-inner-spin-button, 
-    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    body { font-family: 'Cairo', sans-serif; transition: background-color 0.3s ease, color 0.3s ease; }
+    .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+    .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .light .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    #barcode-scanner-box video { width: 100% !important; height: auto !important; border-radius: 1.25rem; }
+    .dark .glass-card { background: linear-gradient(135deg, rgba(19, 29, 51, 0.75) 0%, rgba(13, 20, 36, 0.85) 100%); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .glass-card { background: #ffffff; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .ambient-glow-blue { position: absolute; width: 320px; height: 320px; background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, rgba(0,0,0,0) 70%); pointer-events: none; filter: blur(50px); }
+    
+    @media print {
+      body * { visibility: hidden; }
+      #printableReceiptArea, #printableReceiptArea * { visibility: visible; }
+      #printableReceiptArea { position: absolute; left: 0; top: 0; width: 80mm; background: white; color: black; padding: 10px; font-family: 'Cairo', sans-serif; }
+    }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col md:flex-row relative">
+<body class="bg-slate-100 text-slate-800 dark:bg-[#080c15] dark:text-slate-100 min-h-screen pb-16 md:pb-0 flex flex-col md:flex-row relative selection:bg-blue-600 selection:text-white">
+
+  <div class="ambient-glow-blue top-0 right-10 hidden dark:block"></div>
+
+  <!-- حاوية الإشعارات -->
+  <div id="toastNotificationBox" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] transition-all duration-300 transform -translate-y-24 opacity-0 pointer-events-none flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl border backdrop-blur-md max-w-sm w-[90%] md:w-auto">
+    <div id="toastIconBox" class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"></div>
+    <div>
+      <h4 id="toastTitle" class="text-xs font-bold leading-tight"></h4>
+      <p id="toastMessage" class="text-[11px] mt-0.5 leading-tight"></p>
+    </div>
+  </div>
 
   <!-- القائمة الجانبية -->
-  <aside class="w-full md:w-64 bg-slate-900/95 border-b md:border-b-0 md:border-l border-slate-800 p-4 flex flex-col justify-between shrink-0">
-    <div class="space-y-4">
-      <div class="flex items-center gap-3 px-2">
-        <div class="w-11 h-11 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-xl shadow-lg shadow-amber-500/20">
-          <i class="fa-solid fa-plug-circle-bolt"></i>
+  <aside id="sidebar" class="fixed inset-y-0 right-0 z-50 w-64 bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-xl border-l border-slate-200 dark:border-slate-800/80 flex flex-col shrink-0 transform translate-x-full md:translate-x-0 transition-transform duration-300 md:static shadow-2xl">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 p-0.5 shadow-lg shadow-blue-500/20">
+          <div class="w-full h-full bg-white dark:bg-[#0a0f1d] rounded-2xl flex items-center justify-center text-blue-600 dark:text-cyan-400">
+            <i class="fa-solid fa-plug text-lg"></i>
+          </div>
         </div>
         <div>
-          <h1 class="text-sm font-black text-white">معرض أولاد العبد</h1>
-          <p class="text-[11px] text-amber-400 font-bold">للأجهزة الكهربائية</p>
+          <h2 class="text-sm font-black text-slate-900 dark:text-white tracking-wide">أولاد العبد</h2>
+          <p class="text-[10px] text-blue-600 dark:text-cyan-400 font-bold">للأجهزة الكهربائية</p>
         </div>
       </div>
-
-      <nav class="space-y-1.5 text-xs font-semibold">
-        <button onclick="switchView('inventory')" id="nav-inventory" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-          <i class="fa-solid fa-warehouse w-4"></i> جرد وأصناف المخزن
-        </button>
-        <button onclick="switchView('sales')" id="nav-sales" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition">
-          <i class="fa-solid fa-cart-shopping w-4"></i> تسجيل مبيعات / فاتورة
-        </button>
-        <button onclick="switchView('incoming')" id="nav-incoming" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition">
-          <i class="fa-solid fa-truck-ramp-box w-4"></i> وارد المخزن (مشتريات)
-        </button>
-        <button onclick="switchView('baqi')" id="nav-baqi" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition">
-          <i class="fa-solid fa-file-invoice-dollar w-4"></i> كشف باقي الحساب
-        </button>
-        <button onclick="switchView('daily')" id="nav-daily" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition">
-          <i class="fa-solid fa-table-list w-4"></i> سجل الحركات والتقفيل
-        </button>
-      </nav>
+      <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl"><i class="fa-solid fa-xmark text-lg"></i></button>
     </div>
 
-    <div class="pt-4 border-t border-slate-800 space-y-2">
-      <button onclick="exportFullExcel()" class="w-full py-2 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1.5">
-        <i class="fa-solid fa-file-excel"></i> تصدير شيت شامل (Excel)
+    <!-- تبديل الوضع وتغيير الباسورد -->
+    <div class="px-3 pt-3 flex gap-1.5">
+      <button onclick="toggleThemeMode()" class="flex-1 flex items-center justify-between px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/90 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition">
+        <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5" id="themeStatusText">
+          <i class="fa-solid fa-moon text-indigo-400"></i> الوضع الليلي
+        </span>
+        <span class="text-[10px] px-2 py-0.5 rounded-lg bg-blue-600 text-white font-bold" id="themeSwitchIcon">☀️</span>
       </button>
-      <div class="grid grid-cols-2 gap-1.5">
-        <button onclick="downloadBackupJSON()" class="py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1">
-          <i class="fa-solid fa-download"></i> حفظ نسخة
-        </button>
-        <label class="py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer">
-          <i class="fa-solid fa-upload"></i> استرجاع
-          <input type="file" accept=".json" class="hidden" onchange="restoreBackupJSON(event)">
-        </label>
+      <button onclick="changeOwnerPasswordModal()" class="px-3 py-2 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-xs font-bold transition" title="تغيير الرقم السري للمدير">
+        <i class="fa-solid fa-key"></i>
+      </button>
+    </div>
+
+    <!-- كارت إدارة الإكسيل والوردية وتصفير النظام -->
+    <div class="p-3 mx-3 my-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 space-y-2 shadow-sm">
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> قاعدة البيانات</span>
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
       </div>
-      <button onclick="resetToOriginalExcel()" class="w-full py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-xl text-[10px] font-bold transition">
-        <i class="fa-solid fa-rotate-left ml-1"></i> استعادة بيانات الإكسيل الأصلية
+      <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <button onclick="document.getElementById('excelFileInput').click()" class="py-2 px-2 rounded-xl bg-white dark:bg-slate-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 font-bold flex items-center justify-center gap-1 transition">
+          <i class="fa-solid fa-folder-open"></i> استرجاع Excel
+        </button>
+        <button onclick="exportCurrentDatabaseToExcel(true)" class="py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1 transition shadow">
+          <i class="fa-solid fa-floppy-disk"></i> حفظ Excel
+        </button>
+      </div>
+      <!-- زر تفعيل وإغلاق الوردية -->
+      <button onclick="toggleShiftActivationState()" id="shiftToggleStatusBtn" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition shadow">
+        <i class="fa-solid fa-play"></i> تفعيل وردية جديدة (0 ج)
       </button>
+      <button onclick="openDailyShiftModal()" class="w-full py-1.5 bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-cyan-400 border border-blue-500/30 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
+        <i class="fa-solid fa-calculator"></i> جرد وتقفيل الدرج الآن
+      </button>
+      <!-- زر إعادة تهيئة وتصفير البيانات -->
+<button onclick="if(prompt('أدخل الرقم السري للمدير:')==='1234'){localStorage.clear();location.reload();}" class="w-full py-1.5 bg-rose-600/15 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white border border-rose-500/30 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
+  <i class="fa-solid fa-rotate-left"></i> إعادة تهيئة البيانات (تصفير)
+</button>
+      <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="hidden" onchange="importDatabaseFromExcelFile(event)">
     </div>
+
+    <!-- روابط القائمة الجانبية -->
+    <nav class="flex-1 px-3 pb-4 space-y-1 overflow-y-auto custom-scrollbar text-xs font-semibold">
+      <button onclick="switchView('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-600/20 dark:text-cyan-400 border border-blue-200 dark:border-blue-500/30 font-bold transition">
+        <i class="fa-solid fa-chart-pie w-4 text-center"></i>
+        <span>الصفحة الرئيسية</span>
+      </button>
+      <button onclick="switchView('reports')" id="nav-reports" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-calendar-days w-4 text-center"></i>
+        <span>تقارير المبيعات الشهرية</span>
+      </button>
+      <button onclick="switchView('suppliers')" id="nav-suppliers" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-truck-ramp-box w-4 text-center"></i>
+        <span>الموردين والمشتريات</span>
+      </button>
+      <button onclick="switchView('installments')" id="nav-installments" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-calendar-check w-4 text-center"></i>
+        <span>سجل وإدارة الأقساط</span>
+      </button>
+      <button onclick="switchView('inventory')" id="nav-inventory" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-boxes-stacked w-4 text-center"></i>
+        <span>مخزن الأجهزة والأرصدة</span>
+      </button>
+      <button onclick="switchView('sales')" id="nav-sales" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-receipt w-4 text-center"></i>
+        <span>فواتير وعقود البيع</span>
+      </button>
+      <button onclick="switchView('expenses')" id="nav-expenses" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-money-bill-transfer w-4 text-center"></i>
+        <span>المصاريف والشحن</span>
+      </button>
+      <button onclick="switchView('customers')" id="nav-customers" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-users-viewfinder w-4 text-center"></i>
+        <span>دليل العملاء وحملات الواتساب</span>
+      </button>
+      <button onclick="switchView('shifts-archive')" id="nav-shifts-archive" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+        <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
+        <span>أرشيف الورديات والتقفيل</span>
+      </button>
+    </nav>
   </aside>
 
-  <!-- مساحة العمل -->
-  <main class="flex-1 p-4 md:p-6 space-y-5 overflow-y-auto">
+  <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden md:hidden"></div>
 
-    <!-- كروت الإجماليات العلوية -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs text-slate-400 block mb-1">إجمالي أصناف المخزن</span>
-        <b class="text-lg md:text-xl font-black text-white" id="statTotalItems">0</b>
-        <span class="text-[10px] text-emerald-400 block mt-0.5" id="statInStockCount">متوفر: 0 صنف</span>
-      </div>
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs text-slate-400 block mb-1">إجمالي القطع بالمخزن</span>
-        <b class="text-lg md:text-xl font-black text-amber-400" id="statTotalUnits">0 قطعة</b>
-      </div>
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs text-slate-400 block mb-1">قيمة البضاعة (بالتكلفة)</span>
-        <b class="text-lg md:text-xl font-black text-blue-400" id="statTotalCostValue">0 ج.م</b>
-      </div>
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-        <span class="text-xs text-slate-400 block mb-1">مبيعات اليوم المسجلة</span>
-        <b class="text-lg md:text-xl font-black text-emerald-400" id="statTodaySales">0 ج.م</b>
-      </div>
-    </div>
+  <!-- المحتوى الرئيسي -->
+  <main class="flex-1 p-3.5 md:p-6 max-w-6xl w-full mx-auto space-y-5">
 
-    <!-- 1. قسم جرد وأصناف المخزن -->
-    <section id="view-inventory" class="space-y-4">
-      <div class="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-        <div class="flex-1 relative">
-          <i class="fa-solid fa-magnifying-glass absolute right-3 top-3 text-slate-500 text-xs"></i>
-          <input type="text" id="invSearchInput" oninput="renderInventoryTable()" placeholder="ابحث باسم الجهاز أو الموديل (مثال: توشيبا، ميديا، فريش، شاشة، سخان)..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pr-9 pl-3 py-2 text-xs text-white outline-none focus:border-amber-500">
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <select id="invStockFilter" onchange="renderInventoryTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold">
-            <option value="all">كل الأصناف (475)</option>
-            <option value="available">المتوفر بالمخزن فقط (&gt; 0)</option>
-            <option value="zero">الرصيد صفر (0)</option>
-            <option value="negative">عجز / بالسالب (&lt; 0)</option>
-          </select>
-          <button onclick="openAddNewItemModal()" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition">
-            + إضافة صنف جديد
-          </button>
-        </div>
+    <!-- شريط علوي للهواتف -->
+    <header class="flex md:hidden items-center justify-between p-3.5 glass-card border border-slate-200 dark:border-slate-800/80 rounded-2xl shadow-xl">
+      <div class="flex items-center gap-2">
+        <button onclick="toggleSidebar()" class="text-slate-600 dark:text-slate-300 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i class="fa-solid fa-bars text-lg"></i></button>
+        <button onclick="toggleThemeMode()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs" id="mobileThemeToggleBtn">
+          🌙
+        </button>
       </div>
-
-      <div class="p-3 md:p-4 rounded-2xl bg-slate-900 border border-slate-800 overflow-x-auto custom-scrollbar">
-        <table class="w-full text-right text-xs border-collapse min-w-[650px]">
-          <thead class="text-slate-300 bg-slate-950 border-b border-slate-800">
-            <tr>
-              <th class="p-2.5 w-10">م</th>
-              <th class="p-2.5">اسم الصنف / الجهاز</th>
-              <th class="p-2.5 text-center">الرصيد الحالي</th>
-              <th class="p-2.5">تكلفة القطعة</th>
-              <th class="p-2.5">سعر البيع الاسترشادي</th>
-              <th class="p-2.5">إجمالي قيمة المخزون</th>
-              <th class="p-2.5 text-center">تعديل</th>
-            </tr>
-          </thead>
-          <tbody id="inventoryTableBody" class="divide-y divide-slate-800"></tbody>
-        </table>
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <h1 class="text-xs font-black text-slate-900 dark:text-white">معرض أولاد العبد</h1>
       </div>
-    </section>
+      <button onclick="openModal('newSaleModal')" class="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-cyan-500 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-lg shadow-blue-500/25">
+        <i class="fa-solid fa-plus"></i> بيع
+      </button>
+    </header>
 
-    <!-- 2. قسم تسجيل مبيعات / فاتورة -->
-    <section id="view-sales" class="hidden space-y-4">
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-        <div class="border-b border-slate-800 pb-3">
-          <h2 class="text-base font-black text-white">تسجيل فاتورة مبيعات (تُخصم تلقائياً من المخزن)</h2>
-          <p class="text-xs text-slate-400">اختر الصنف من القائمة وسيظهر رصيده وسعره تلقائياً</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+    <!-- VIEW 1: الرئيسية -->
+    <section id="view-dashboard" class="space-y-4">
+      <div class="relative overflow-hidden rounded-3xl glass-card border border-slate-200 dark:border-slate-700/60 p-5 md:p-7 shadow-2xl space-y-6">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <label class="block text-slate-300 font-bold mb-1">اسم العميل *</label>
-            <input type="text" id="saleClientName" placeholder="اكتب اسم العميل..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-bold outline-none focus:border-amber-500">
-          </div>
-          <div>
-            <label class="block text-slate-300 font-bold mb-1">نوع البيع</label>
-            <select id="saleType" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-bold">
-              <option value="كاش">كاش</option>
-              <option value="قسط">قسط / آجل</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-slate-300 font-bold mb-1">التاريخ</label>
-            <input type="date" id="saleDate" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-bold">
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-950 p-3.5 rounded-2xl border border-slate-800 text-xs items-end">
-          <div class="sm:col-span-2">
-            <label class="block text-amber-400 font-bold mb-1">اختر الصنف من المخزن</label>
-            <input type="text" id="saleItemInput" list="allProductsDatalist" onchange="onSelectSaleItem()" placeholder="ابحث واختر الجهاز..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold outline-none focus:border-amber-500">
-            <span id="saleItemStockHint" class="text-[10px] text-slate-400 block mt-1">الرصيد المتاح: -</span>
-          </div>
-          <div>
-            <label class="block text-slate-300 font-bold mb-1">الكمية</label>
-            <input type="number" id="saleItemQty" value="1" min="1" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-center text-white font-bold">
-          </div>
-          <div>
-            <label class="block text-emerald-400 font-bold mb-1">سعر البيع (ج.م)</label>
-            <div class="flex gap-1.5">
-              <input type="number" id="saleItemPrice" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-center text-emerald-400 font-bold">
-              <button type="button" onclick="addItemToSaleCart()" class="px-3.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold shrink-0">إضافة</button>
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 text-cyan-600 dark:text-cyan-400 text-[11px] font-bold">
+                <i class="fa-solid fa-circle-dot text-[8px] ml-1"></i> حركة الصندوق اليومي
+              </span>
+              <!-- زر العين للإخفاء والإظهار -->
+              <button onclick="toggleCashBoxPrivacy()" id="toggleCashEyeBtn" class="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5 transition border border-slate-200 dark:border-slate-700" title="إخفاء أو إظهار الأرقام">
+                <i class="fa-solid fa-eye-slash" id="cashEyeIcon"></i>
+                <span id="cashEyeText">إخفاء</span>
+              </button>
+            </div>
+            <div class="flex items-baseline gap-2.5 mt-1">
+              <h3 class="text-3xl md:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight cash-sensitive-val" id="dashTotalSalesVal">0 ج.م</h3>
+              <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">رصيد الخزينة الصافي</span>
             </div>
           </div>
+          <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+            <button onclick="exportCurrentDatabaseToExcel(true)" class="flex-1 md:flex-none px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 dark:hover:text-white border border-emerald-300 dark:border-emerald-500/40 text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-file-excel"></i> حفظ إكسيل
+            </button>
+            <button onclick="openBarcodeScanner('home_inquiry')" class="flex-1 md:flex-none px-3.5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-blue-600 dark:text-cyan-400 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-barcode"></i> فحص باركود
+            </button>
+            <button onclick="openModal('newSaleModal')" class="w-full md:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:brightness-110 text-white text-xs font-black shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 transition transform active:scale-95">
+              <i class="fa-solid fa-cart-shopping"></i> فاتورة بيع جديدة
+            </button>
+          </div>
         </div>
 
-        <div class="overflow-x-auto border border-slate-800 rounded-xl">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition group">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">المحصل فعلياً</span>
+              <div class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-vault"></i></div>
+            </div>
+            <b class="text-base md:text-xl font-black text-emerald-600 dark:text-emerald-400 block cash-sensitive-val" id="dashCashCollectedVal">0 ج.م</b>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 transition group">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">أقساط بالخارج</span>
+              <div class="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+            </div>
+            <b class="text-base md:text-xl font-black text-amber-600 dark:text-amber-300 block cash-sensitive-val" id="dashInstallmentsRemainingVal">0 ج.م</b>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-rose-500/40 transition group">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">ديون للموردين</span>
+              <div class="w-7 h-7 rounded-xl bg-rose-100 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs"><i class="fa-solid fa-truck"></i></div>
+            </div>
+            <b class="text-base md:text-xl font-black text-rose-600 dark:text-rose-400 block cash-sensitive-val" id="dashSuppliersDebtsVal">0 ج.م</b>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-purple-500/40 transition group">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">المصاريف والهوالك</span>
+              <div class="w-7 h-7 rounded-xl bg-purple-100 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs"><i class="fa-solid fa-receipt"></i></div>
+            </div>
+            <b class="text-base md:text-xl font-black text-purple-600 dark:text-purple-300 block cash-sensitive-val" id="dashTotalExpensesVal">0 ج.م</b>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-[#0b101e]/90 border border-slate-800 hover:border-emerald-500/30 transition flex justify-between items-center text-xs shadow-md">
+          <span class="text-slate-300 font-semibold flex items-center gap-2">
+            <i class="fa-solid fa-sack-dollar text-emerald-400 text-sm"></i> صافي الأرباح التقديرية (بعد خصم تكلفة البضائع والمصاريف):
+          </span>
+          <b class="text-base md:text-lg font-black text-emerald-400 cash-sensitive-val" id="dashNetProfitVal">0 ج.م</b>
+        </div>
+      </div>
+
+      <!-- تقرير الحركة والأكثر طلباً بالشهر -->
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h3 class="text-xs md:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-fire text-amber-500"></i> الأجهزة الأكثر طلباً وسحباً
+          </h3>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">الشهر:</span>
+            <input type="month" id="selectedReportMonthInput" onchange="renderDashboard()" class="bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1 text-xs text-slate-900 dark:text-white outline-none focus:border-cyan-500">
+          </div>
+        </div>
+        <div id="topSellingReportContainer" class="space-y-2"></div>
+      </div>
+
+      <!-- الأقساط المستحقة بالشهر -->
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-3.5 shadow-xl">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h3 class="text-xs md:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-bell text-rose-500"></i> تحصيل الأقساط المستحقة للشهر المحدد
+          </h3>
+          <span id="dueCountBadge" class="text-[11px] px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 font-bold">0 عميل مستحق</span>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar">
           <table class="w-full text-right text-xs">
-            <thead class="bg-slate-950 text-slate-400">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400">
               <tr>
-                <th class="p-2.5">الصنف</th>
-                <th class="p-2.5 text-center">الكمية</th>
-                <th class="p-2.5">سعر الوحدة</th>
-                <th class="p-2.5">الإجمالي</th>
-                <th class="p-2.5 text-center">حذف</th>
+                <th class="p-3">العميل</th>
+                <th class="p-3">الأجهزة</th>
+                <th class="p-3">تاريخ الاستحقاق</th>
+                <th class="p-3">المطلوب</th>
+                <th class="p-3 text-center">إجراء السداد</th>
               </tr>
             </thead>
-            <tbody id="saleCartBody" class="divide-y divide-slate-800"></tbody>
-          </table>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 items-end">
-          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-            <span class="text-[11px] text-slate-400 block">إجمالي الفاتورة</span>
-            <b class="text-lg font-black text-amber-400" id="saleCartTotal">0 ج.م</b>
-          </div>
-          <div>
-            <label class="block text-[11px] text-emerald-400 font-bold mb-1">المبلغ المدفوع / المقدمة (ج.م)</label>
-            <input type="number" id="salePaidAmount" placeholder="0" oninput="updateSaleRemaining()" class="w-full bg-slate-950 border border-emerald-500/40 rounded-xl p-2.5 text-sm text-emerald-400 font-black">
-          </div>
-          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
-            <span class="text-[11px] text-slate-400 block">المتبقي على العميل</span>
-            <b class="text-lg font-black text-rose-400" id="saleCartRemaining">0 ج.م</b>
-          </div>
-          <button type="button" onclick="saveSaleInvoice()" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition h-[46px]">
-            💾 حفظ الفاتورة وخصم المخزن
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. قسم وارد المخزن -->
-    <section id="view-incoming" class="hidden space-y-4">
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-        <div class="border-b border-slate-800 pb-3">
-          <h2 class="text-base font-black text-white">تسجيل وارد مخزن (إضافة كميات للمخزن وتحديث التكلفة)</h2>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs items-end">
-          <div class="lg:col-span-2">
-            <label class="block text-slate-300 font-bold mb-1">الصنف (اختر أو اكتب اسم صنف جديد) *</label>
-            <input type="text" id="incItemName" list="allProductsDatalist" placeholder="اسم الجهاز..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-bold">
-          </div>
-          <div>
-            <label class="block text-slate-300 font-bold mb-1">المورد</label>
-            <input type="text" id="incSupplier" placeholder="اسم المورد..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white">
-          </div>
-          <div>
-            <label class="block text-amber-400 font-bold mb-1">الكمية الواردة *</label>
-            <input type="number" id="incQty" value="1" min="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-center text-amber-400 font-bold">
-          </div>
-          <div>
-            <label class="block text-blue-400 font-bold mb-1">تكلفة القطعة (ج.م) *</label>
-            <input type="number" id="incUnitCost" placeholder="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-center text-blue-400 font-bold">
-          </div>
-        </div>
-        <div class="flex justify-end">
-          <button type="button" onclick="saveIncomingStock()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black transition">
-            ➕ إضافة للمخزن وتحديث الرصيد
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. كشف باقي الحساب -->
-    <section id="view-baqi" class="hidden space-y-4">
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-3">
-          <div>
-            <h2 class="text-base font-black text-white">كشف باقي الحساب (العملاء الآجل)</h2>
-            <p class="text-xs text-slate-400">منقول بالكامل من شيت باقي الحساب مع إمكانية تحصيل الدفعات</p>
-          </div>
-          <div class="text-xs bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-xl text-rose-400 font-bold">
-            إجمالي المتبقي: <b id="baqiTotalSum">0 ج.م</b>
-          </div>
-        </div>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-right text-xs min-w-[650px]">
-            <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
-              <tr>
-                <th class="p-2.5">اسم العميل</th>
-                <th class="p-2.5">الهاتف</th>
-                <th class="p-2.5">المنتج / البيان</th>
-                <th class="p-2.5">المبلغ</th>
-                <th class="p-2.5 text-emerald-400">المدفوع</th>
-                <th class="p-2.5 text-rose-400">المتبقي</th>
-                <th class="p-2.5 text-center">تحصيل</th>
-              </tr>
-            </thead>
-            <tbody id="baqiTableBody" class="divide-y divide-slate-800"></tbody>
+            <tbody id="dueInstallmentsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800/70 text-slate-700 dark:text-slate-300"></tbody>
           </table>
         </div>
       </div>
     </section>
 
-    <!-- 5. سجل الحركات والتقفيل -->
-    <section id="view-daily" class="hidden space-y-4">
-      <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-        <div class="flex flex-wrap justify-between items-center gap-2">
-          <h2 class="text-base font-black text-white">سجل المبيعات والواردات الجديدة</h2>
-          <input type="date" id="historyFilterDate" onchange="renderHistoryTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white font-bold">
+    <!-- VIEW 2: تقارير المبيعات -->
+    <section id="view-reports" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-indigo-500 dark:text-indigo-400"></i> تقرير حركة مبيعات الأجهزة السنوي
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">تتبع دقيق لعدد القطع المباعة والمبالغ المحصلة لكل موديل شهرياً.</p>
+          </div>
+          <div class="flex items-center gap-2 w-full md:w-auto">
+            <select id="annualReportYearSelect" onchange="renderAnnualReportsView()" class="bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white font-bold outline-none">
+              <option value="2026" selected>سنة 2026</option>
+              <option value="2027">سنة 2027</option>
+              <option value="2028">سنة 2028</option>
+            </select>
+            <button onclick="exportAnnualReportToExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow">
+              <i class="fa-solid fa-file-excel"></i> تصدير إكسيل
+            </button>
+          </div>
         </div>
-        <div class="overflow-x-auto custom-scrollbar">
-          <table class="w-full text-right text-xs min-w-[650px]">
-            <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs text-center">
+          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold">إجمالي مبيعات السنة</span>
+            <b id="annualTotalRevenueVal" class="text-sm md:text-base font-black text-emerald-600 dark:text-emerald-400 mt-1 block">0 ج.م</b>
+          </div>
+          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-blue-600 dark:text-cyan-400 block font-semibold">إجمالي عدد القطع المباعة</span>
+            <b id="annualTotalPiecesVal" class="text-sm md:text-base font-black text-blue-600 dark:text-cyan-300 mt-1 block">0 قطعة</b>
+          </div>
+          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-amber-600 dark:text-amber-400 block font-semibold">الجهاز الأكثر مبيعاً</span>
+            <b id="annualTopProductVal" class="text-xs md:text-sm font-bold text-amber-600 dark:text-amber-300 mt-1 block truncate">--</b>
+          </div>
+          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-indigo-600 dark:text-indigo-400 block font-semibold">الشهر الأعلى نشاطاً</span>
+            <b id="annualBestMonthVal" class="text-xs md:text-sm font-bold text-indigo-600 dark:text-indigo-300 mt-1 block">--</b>
+          </div>
+        </div>
+
+        <div>
+          <input type="text" id="annualReportSearchInput" oninput="renderAnnualReportsView()" placeholder="بحث باسم الجهاز أو الموديل داخل التقرير..." class="w-full bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500 transition">
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-center text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800 text-[11px]">
               <tr>
-                <th class="p-2.5">التاريخ</th>
-                <th class="p-2.5">النوع</th>
-                <th class="p-2.5">العميل / المورد</th>
-                <th class="p-2.5">التفاصيل</th>
-                <th class="p-2.5">الإجمالي</th>
-                <th class="p-2.5 text-emerald-400">المدفوع</th>
-                <th class="p-2.5 text-rose-400">المتبقي</th>
-                <th class="p-2.5 text-center">واتساب / حذف</th>
+                <th class="p-3 text-right sticky right-0 bg-slate-100 dark:bg-slate-900 z-10 min-w-[170px]">اسم الجهاز والموديل</th>
+                <th class="p-2">ش 1</th><th class="p-2">ش 2</th><th class="p-2">ش 3</th>
+                <th class="p-2">ش 4</th><th class="p-2">ش 5</th><th class="p-2">ش 6</th>
+                <th class="p-2">ش 7</th><th class="p-2">ش 8</th><th class="p-2">ش 9</th>
+                <th class="p-2">ش 10</th><th class="p-2">ش 11</th><th class="p-2">ش 12</th>
+                <th class="p-3 bg-slate-200 dark:bg-slate-950 text-blue-600 dark:text-cyan-300">القطع</th>
+                <th class="p-3 bg-slate-200 dark:bg-slate-950 text-emerald-600 dark:text-emerald-300">المبيعات</th>
               </tr>
             </thead>
-            <tbody id="historyTableBody" class="divide-y divide-slate-800"></tbody>
+            <tbody id="annualReportTableBody" class="divide-y divide-slate-200 dark:divide-slate-800/80 text-slate-700 dark:text-slate-300"></tbody>
+            <tfoot id="annualReportTableFoot" class="bg-slate-100 dark:bg-slate-900 font-black border-t-2 border-slate-200 dark:border-slate-700"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: الموردين والمشتريات -->
+    <section id="view-suppliers" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-truck-ramp-box text-purple-600 dark:text-purple-400"></i> كشوف حسابات الموردين وتوريدات البضاعة
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">كشف حساب مفصل لكل مورد مع قائمة البضائع وحركات السداد.</p>
+          </div>
+          <button onclick="openModal('addNewSupplierProfileModal')" class="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-purple-600/30">
+            <i class="fa-solid fa-plus"></i> إضافة مورد جديد
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400 px-1">
+              <span>قائمة الموردين</span>
+              <span id="suppliersCountBadge" class="text-[10px] bg-slate-200 dark:bg-slate-800 px-2.5 py-0.5 rounded-full text-purple-700 dark:text-purple-300">0 مورد</span>
+            </div>
+            <div id="suppliersMasterList" class="space-y-2.5 max-h-[600px] overflow-y-auto custom-scrollbar"></div>
+          </div>
+          <div class="md:col-span-3 space-y-3" id="supplierDetailContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: سجل الأقساط -->
+    <section id="view-installments" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-folder-tree text-blue-600 dark:text-cyan-400"></i> سجل ملفات العملاء وعقود الأقساط
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ملف متكامل لكل عميل مع أرشيف الفواتير ومواعيد الأقساط والتحصيل.</p>
+          </div>
+        </div>
+        <div>
+          <input type="text" id="searchInstallmentInput" oninput="renderInstallmentsTable()" placeholder="ابحث باسم العميل، الهاتف، الضامن، الرقم القومي، أو الكود..." class="w-full bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-cyan-500 transition">
+        </div>
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3 text-center">كود</th>
+                <th class="p-3">العميل والرقم القومي</th>
+                <th class="p-3">الضامن والهاتف</th>
+                <th class="p-3 text-center">الفواتير</th>
+                <th class="p-3">إجمالي العقود</th>
+                <th class="p-3 text-emerald-600 dark:text-emerald-400">المسدد</th>
+                <th class="p-3 text-rose-600 dark:text-rose-400">المتبقي المطلوب</th>
+                <th class="p-3 text-center">اتصال</th>
+                <th class="p-3 text-center">الملف</th>
+              </tr>
+            </thead>
+            <tbody id="installmentsContractsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: المخزن -->
+    <section id="view-inventory" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-boxes-stacked text-amber-500 dark:text-amber-400"></i> جرد المخزن وأرصدة الأجهزة
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">الأجهزة التي يصل رصيدها إلى 3 قطع أو أقل يظهر لها تنبيه نواقص فوري (تحديث الأسعار محمي برقم سري).</p>
+          </div>
+          <button onclick="exportInventoryToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-2 transition shadow">
+            <i class="fa-solid fa-file-excel"></i> تصدير المخزن
+          </button>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3">الجهاز والموديل</th>
+                <th class="p-3">الباركود</th>
+                <th class="p-3">المورد</th>
+                <th class="p-3 text-center">الرصيد المتاح</th>
+                <th class="p-3">سعر الشراء</th>
+                <th class="p-3 text-emerald-600 dark:text-emerald-400">سعر البيع الكاش المعتمد</th>
+                <th class="p-3 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: فواتير البيع -->
+    <section id="view-sales" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i class="fa-solid fa-receipt text-blue-600 dark:text-cyan-400"></i> فواتير المبيعات المسجلة
+          </h3>
+          <button onclick="openModal('newSaleModal')" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition shadow flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> فاتورة بيع جديدة
+          </button>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3">رقم الفاتورة</th>
+                <th class="p-3">التاريخ والوقت</th>
+                <th class="p-3">العميل</th>
+                <th class="p-3">الأجهزة المباعة</th>
+                <th class="p-3">النوع</th>
+                <th class="p-3">الإجمالي</th>
+                <th class="p-3 text-emerald-600 dark:text-emerald-400">المدفوع فوراً</th>
+                <th class="p-3 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="salesInvoicesTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 7: المصاريف -->
+    <section id="view-expenses" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-money-bill-transfer text-rose-500 dark:text-rose-400"></i> سجل المصاريف والنثريات والشحن
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">تسجيل نولون السيارات، الشحن، البوفيه، ومصاريف المعرض التشغيلية.</p>
+          </div>
+          <button onclick="openModal('addExpenseModal')" class="px-4 py-2 bg-gradient-to-r from-rose-600 to-pink-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition shadow flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> تسجيل مصروف جديد
+          </button>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3">التاريخ والوقت</th>
+                <th class="p-3">بند المصروف</th>
+                <th class="p-3">التصنيف</th>
+                <th class="p-3 text-rose-600 dark:text-rose-400">المبلغ</th>
+                <th class="p-3">ملاحظات</th>
+                <th class="p-3 text-center">حذف</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 8: دليل العملاء وحملات الدعاية والواتساب -->
+    <section id="view-customers" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-bullhorn text-emerald-500"></i> قاعدة بيانات العملاء والعروض الترويجية
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">حدد العملاء وابعت أحدث عروض وأجهزة المعرض عبر واتساب بضغطة واحدة.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button onclick="openBroadcastPromoModal()" class="flex-1 sm:flex-none px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-pen-to-square text-emerald-500"></i> تعديل نص العرض
+            </button>
+            <button onclick="startBulkWhatsAppCampaign()" class="flex-1 sm:flex-none px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition">
+              <i class="fa-brands fa-whatsapp text-sm"></i> إرسال جماعي للمحددين (<span id="selectedCustomersCountBadge">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="customersSearchInput" oninput="renderCustomersDirectory()" placeholder="بحث باسم العميل أو رقم الهاتف..." class="flex-1 bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
+          <button type="button" onclick="selectAllVisibleCustomers(true)" class="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs font-bold transition whitespace-nowrap">
+            <i class="fa-solid fa-check-double"></i> تحديد الكل
+          </button>
+          <button type="button" onclick="selectAllVisibleCustomers(false)" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold transition whitespace-nowrap">
+            إلغاء التحديد
+          </button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3 text-center w-12">
+                  <input type="checkbox" id="selectAllCustomersCheckbox" onchange="selectAllVisibleCustomers(this.checked)" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer">
+                </th>
+                <th class="p-3">كود</th>
+                <th class="p-3">اسم العميل</th>
+                <th class="p-3">رقم الهاتف</th>
+                <th class="p-3">نوع التعامل</th>
+                <th class="p-3">إجمالي المسحوبات</th>
+                <th class="p-3 text-center">إرسال فردي</th>
+              </tr>
+            </thead>
+            <tbody id="customersDirectoryTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 9: أرشيف تقفيلات الوردية والدرج -->
+    <section id="view-shifts-archive" class="hidden space-y-4">
+      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i class="fa-solid fa-vault text-blue-500"></i> أرشيف تقفيلات الوردية وسجل الحركات اليومية
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">مراجعة تاريخية للدرج وكل حركات البيع والشراء والمصاريف المسجلة داخل كل وردية.</p>
+          </div>
+          <button onclick="exportShiftsArchiveToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-file-excel"></i> تصدير إكسيل
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-center text-xs">
+          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-slate-500 block">إجمالي صافي الورديات المودعة</span>
+            <b id="archiveTotalNetCash" class="text-base font-black text-emerald-600 dark:text-emerald-400 mt-1 block">0 ج.م</b>
+          </div>
+          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-slate-500 block">عدد الورديات المقفلة</span>
+            <b id="archiveTotalShiftsCount" class="text-base font-black text-blue-600 dark:text-cyan-400 mt-1 block">0 وردية</b>
+          </div>
+          <div class="col-span-2 md:col-span-1 p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-slate-500 block">إجمالي المصاريف المخصومة</span>
+            <b id="archiveTotalExpensesDeducted" class="text-base font-black text-rose-600 dark:text-rose-400 mt-1 block">0 ج.م</b>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="p-3">رقم الوردية</th>
+                <th class="p-3">الفترة والتاريخ</th>
+                <th class="p-3">كاش البيع المباشر</th>
+                <th class="p-3">تحصيل الأقساط</th>
+                <th class="p-3 text-rose-500">المصاريف</th>
+                <th class="p-3 text-emerald-600 font-bold">الصافي الفعلي</th>
+                <th class="p-3 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="shiftsArchiveTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
           </table>
         </div>
       </div>
@@ -310,499 +609,754 @@
 
   </main>
 
-  <datalist id="allProductsDatalist"></datalist>
+  <!-- ========================================== -->
+  <!-- النوافذ المنبثقة والطباعة -->
+  <!-- ========================================== -->
 
-  <script>
-    const INITIAL_EXCEL_INVENTORY = [{"n":"F13 تلفون اوبو رينو","s":1,"c":12000.0,"p":12400.0},{"n":"blender خلاط","s":1,"c":1075.0,"p":2078.57},{"n":"hdلسفر","s":13,"c":430.0,"p":650.0},{"n":"انبوبه غاز","s":6,"c":1600.0,"p":1916.67},{"n":"اير فراير اي هوم 8.5","s":1,"c":1900.0,"p":0.0},{"n":"اير فراير سوكاني 11لتر","s":0,"c":5900.0,"p":8000.0},{"n":"ايرفير فريش ديجتال","s":1,"c":4000.0,"p":0.0},{"n":"ايه فلير فريش 5لتر","s":0,"c":2850.0,"p":3900.0},{"n":"ايه فلير فريش 7لتر","s":1,"c":3500.0,"p":0.0},{"n":"ايه فلير كنود5  لتر","s":0,"c":5200.0,"p":7350.0},{"n":"ايه فلير كول ستار","s":0,"c":3200.0,"p":6500.0},{"n":"ايه فلير مدياه 5لتر","s":2,"c":2850.0,"p":0.0},{"n":"ايه فلير مدياه 9لتر","s":1,"c":6200.0,"p":8500.0},{"n":"بلاط شاي 1500وات","s":4,"c":650.0,"p":0.0},{"n":"بلاط شاي دجيتال","s":0,"c":740.0,"p":2200.0},{"n":"بلاط شاي دجيتال سوكاني","s":1,"c":1275.0,"p":0.0},{"n":"بلاط شاي سوكاني اتنان عين","s":1,"c":1100.0,"p":1250.0},{"n":"بلاط شاي سوكاني عين واحدة","s":1,"c":450.0,"p":850.0},{"n":"بلاط شاي فريش","s":2,"c":1100.0,"p":1135.0},{"n":"بلاط شاي كرنفال اتنين عين","s":0,"c":790.0,"p":2250.0},{"n":"بلاط شاي كرنفال وحيد عين","s":3,"c":470.0,"p":595.0},{"n":"بلاط شاي كوماكل","s":2,"c":550.0,"p":775.0},{"n":"بلاور توتال سرعات","s":0,"c":950.0,"p":1250.0},{"n":"بلور650 وات","s":0,"c":850.0,"p":1150.0},{"n":"بوتجار فريش جبه","s":0,"c":10200.0,"p":10500.0},{"n":"بوتجاز  تب جاز","s":0,"c":5500.0,"p":7500.0},{"n":"بوتجاز  رويل تك  عادي","s":0,"c":9900.0,"p":15000.0},{"n":"بوتجاز تكنو لاند","s":0,"c":6900.0,"p":8833.33},{"n":"بوتجاز توشيبا D","s":0,"c":21300.0,"p":22000.0},{"n":"بوتجاز جرند","s":1,"c":12200.0,"p":0.0},{"n":"بوتجاز جرند 4 شعله","s":1,"c":6900.0,"p":0.0},{"n":"بوتجاز جرند اسود","s":1,"c":6900.0,"p":13000.0},{"n":"بوتجاز دبل شيف كوك","s":2,"c":11500.0,"p":0.0},{"n":"بوتجاز رويا  كاست هيره","s":0,"c":9300.0,"p":11166.67},{"n":"بوتجاز ريل تك","s":2,"c":13000.0,"p":12840.0},{"n":"بوتجاز شيف كوك 80سم","s":0,"c":6300.0,"p":7900.0},{"n":"بوتجاز مسطح","s":10,"c":735.0,"p":891.43},{"n":"بوتجاز ميديا","s":3,"c":1530.0,"p":18000.0},{"n":"بوتجاز هاي كوك","s":0,"c":6200.0,"p":8287.5},{"n":"بوتجاز ينفرسل","s":0,"c":9000.0,"p":9700.0},{"n":"بوتجاز يونفرسال","s":1,"c":9700.0,"p":10350.0},{"n":"بوتجاز يونفرسل","s":2,"c":8900.0,"p":0.0},{"n":"بوتجازينير اير","s":0,"c":13000.0,"p":14500.0},{"n":"تربيزة كرسي","s":3,"c":300.0,"p":450.0},{"n":"تربيزة مكواة سوليتير","s":4,"c":600.0,"p":0.0},{"n":"تكيف برفكس 70لتر","s":7,"c":4150.0,"p":5150.0},{"n":"تكيف صحروي برفكس 70لتر","s":0,"c":4000.0,"p":4978.12},{"n":"تكيف صحروي فريش 72 لتر","s":0,"c":4300.0,"p":4650.0},{"n":"تكيف صحروي هاي واي 70لتر","s":0,"c":3400.0,"p":3866.67},{"n":"تكيف كاريير وحد ونص","s":0,"c":22700.0,"p":23400.0},{"n":"تكيف ميديا  اتنين وبع","s":0,"c":30500.0,"p":31975.0},{"n":"تكيف ميديا  اتنين وبع انفنرتر","s":0,"c":35000.0,"p":37000.0},{"n":"تكيف ميديا 3 حصان","s":0,"c":37000.0,"p":39518.75},{"n":"تكيف ميديا 5حصان","s":0,"c":72000.0,"p":74400.0},{"n":"تكيف ميديا وحد ونص","s":0,"c":21000.0,"p":21453.33},{"n":"تكيف ميديا وحد ونص سخان بارد","s":0,"c":22200.0,"p":22500.0},{"n":"تلاجه الاسكا  12قدم","s":0,"c":12100.0,"p":13500.0},{"n":"تلاجه الكتر ستار 14 قدم عايه","s":1,"c":13000.0,"p":0.0},{"n":"تلاجه الكترستار 18","s":1,"c":22500.0,"p":0.0},{"n":"تلاجه بلو ايس 16 قدم اسود","s":0,"c":13200.0,"p":15250.0},{"n":"تلاجه توشيبا  14قدم","s":0,"c":18500.0,"p":19833.33},{"n":"تلاجه توشيبا  20 قدم زجاج","s":0,"c":29200.0,"p":29850.0},{"n":"تلاجه توشيبا 18 قدم المدل 06","s":0,"c":26800.0,"p":27733.33},{"n":"تلاجه توشيبا 18قدم","s":1,"c":24300.0,"p":24800.0},{"n":"تلاجه جلاتي 14","s":0,"c":11000.0,"p":12900.0},{"n":"تلاجه فريش من بار","s":1,"c":7600.0,"p":0.0},{"n":"تلاجه كريزي 12","s":1,"c":13600.0,"p":17000.0},{"n":"تلاجه ميديا 14 قدم","s":1,"c":17500.0,"p":20400.0},{"n":"تلاجه ميديا 18 قدم","s":0,"c":21900.0,"p":24300.0},{"n":"تلاجه ميديا 450 لتر","s":0,"c":22300.0,"p":25900.0},{"n":"تلاجه ميديا 680 لتر","s":1,"c":48500.0,"p":0.0},{"n":"تلاجه هبورج 14 قدم","s":1,"c":12500.0,"p":14000.0},{"n":"تلفوان ايفون  13عادي","s":0,"c":24000.0,"p":25000.0},{"n":"تلفون  ايفون  16","s":0,"c":61500.0,"p":62000.0},{"n":"تلفون c53","s":0,"c":5000.0,"p":6200.0},{"n":"تلفون التراه 23","s":0,"c":35000.0,"p":36000.0},{"n":"تلفون انفنكس 20","s":0,"c":7500.0,"p":8700.0},{"n":"تلفون اوبو 3x","s":0,"c":5600.0,"p":5600.0},{"n":"تلفون اوبو رينو 13","s":0,"c":11800.0,"p":12300.0},{"n":"تلفون اوبو18 A","s":0,"c":4700.0,"p":9000.0},{"n":"تلفون ايفون 11 برو","s":0,"c":1.0,"p":17000.0},{"n":"تلفون ايفون 13","s":0,"c":35000.0,"p":37000.0},{"n":"تلفون ايفون 13 برو","s":1,"c":24000.0,"p":0.0},{"n":"تلفون ايفون 14 برو مكس","s":0,"c":36500.0,"p":37000.0},{"n":"تلفون ايفون 14 بلس","s":0,"c":23500.0,"p":25500.0},{"n":"تلفون ردمي 15","s":1,"c":18000.0,"p":15550.0},{"n":"تلفون ردمي 17","s":0,"c":11400.0,"p":12500.0},{"n":"تلفون ردمي 7برو","s":0,"c":7200.0,"p":8900.0},{"n":"تلفون ردمي c15","s":-1,"c":3800.0,"p":10250.0},{"n":"تلفون ردمي سي100","s":-1,"c":8250.0,"p":10200.0},{"n":"تلفون ردميa5","s":0,"c":4500.0,"p":5000.0},{"n":"تلفون ريلمي C53","s":0,"c":4000.0,"p":4800.0},{"n":"تلفون ريلمي نوت 70","s":0,"c":5000.0,"p":8500.0},{"n":"تلفون رينو F11","s":0,"c":13800.0,"p":16000.0},{"n":"تلفون فيفو Y19S Pro","s":-1,"c":6500.0,"p":8600.0},{"n":"تلفون فيفوy29","s":1,"c":8400.0,"p":8800.0},{"n":"ثلاجه فريش 470 مبرد سوده","s":0,"c":22500.0,"p":26000.0},{"n":"ثلاجه ميديا 450 لتر","s":1,"c":25000.0,"p":25800.0},{"n":"جهاز بخار","s":1,"c":2250.0,"p":0.0},{"n":"حامل شاشه 32","s":20,"c":70.0,"p":108.33},{"n":"حامل شاشه 43","s":10,"c":120.0,"p":263.0},{"n":"حامل شاشه P4","s":1,"c":370.0,"p":425.0},{"n":"حامل شاشه متحرك كبير","s":0,"c":180.0,"p":537.5},{"n":"حامل شاشه43","s":6,"c":85.0,"p":165.0},{"n":"حامل كبير bfor","s":2,"c":380.0,"p":575.0},{"n":"حامل كبير مافيا","s":1,"c":190.0,"p":410.0},{"n":"خرطوم غاز","s":23,"c":30.0,"p":150.0},{"n":"خرطوم غاز تركي","s":0,"c":120.0,"p":183.33},{"n":"خلاط BLENDER","s":1,"c":1250.0,"p":1750.0},{"n":"خلاط ارشا","s":4,"c":625.0,"p":1000.0},{"n":"خلاط استارمكس","s":1,"c":1300.0,"p":0.0},{"n":"خلاط اي هوم","s":2,"c":680.0,"p":800.0},{"n":"خلاط بريفكس 2 مطحنه","s":1,"c":1250.0,"p":1500.0},{"n":"خلاط تورنتدو 5200","s":0,"c":1280.0,"p":1445.0},{"n":"خلاط تورنتدو900","s":1,"c":1150.0,"p":1475.0},{"n":"خلاط سلفر كرست","s":0,"c":600.0,"p":2400.0},{"n":"خلاط سوكاني 5000وات","s":0,"c":1650.0,"p":2250.0},{"n":"خلاط سوكاني 6000وات","s":1,"c":1950.0,"p":2182.14},{"n":"خلاط سوكاني 999","s":2,"c":1775.0,"p":0.0},{"n":"خلاط سيلفر كرست","s":0,"c":540.0,"p":1250.0},{"n":"خلاط فريش","s":3,"c":860.0,"p":0.0},{"n":"خلاط فريش تيربو","s":1,"c":1550.0,"p":0.0},{"n":"خلاط كنود","s":1,"c":1950.0,"p":2066.67},{"n":"خلاط كول استار","s":1,"c":1300.0,"p":0.0},{"n":"خلاط كومكل","s":2,"c":680.0,"p":0.0},{"n":"خلاط ليفون","s":1,"c":1600.0,"p":0.0},{"n":"خلاط مجموعه","s":0,"c":1900.0,"p":2650.0},{"n":"خلاط مجموعه سوكاني 3333","s":1,"c":2485.0,"p":0.0},{"n":"خلاط ميانتا","s":1,"c":750.0,"p":1200.0},{"n":"خلاط هبورج","s":1,"c":900.0,"p":0.0},{"n":"خوداديه صغيره","s":0,"c":100.0,"p":120.0},{"n":"دفاية اي هوم مربعة","s":0,"c":450.0,"p":600.0},{"n":"دفاية كومكل  مربعة","s":0,"c":450.0,"p":593.33},{"n":"دفاية كومكل طويلة","s":0,"c":1800.0,"p":2250.0},{"n":"دفايه 3شمعه","s":2,"c":330.0,"p":0.0},{"n":"دفايه اي هم بلاستك","s":2,"c":350.0,"p":451.67},{"n":"دفايه فريش","s":1,"c":1700.0,"p":0.0},{"n":"دفايه هاي واي 2760","s":2,"c":580.0,"p":0.0},{"n":"دفايه هاي واي2835","s":1,"c":480.0,"p":850.0},{"n":"دفايه وتكيف فريش","s":0,"c":2625.0,"p":2900.0},{"n":"ديزك","s":2,"c":40.0,"p":55.0},{"n":"رضيو  صغير","s":8,"c":260.0,"p":253.59},{"n":"رضيو كبير","s":2,"c":400.0,"p":495.0},{"n":"رضيو كبير فلشه","s":2,"c":490.0,"p":572.5},{"n":"ساندوتش ميكر سوكاني 302","s":1,"c":1550.0,"p":0.0},{"n":"ساندوتش ميكر سوكاني 303","s":1,"c":1500.0,"p":0.0},{"n":"سخام ميديا 6 لتر","s":1,"c":4200.0,"p":0.0},{"n":"سخان اطلنطي 50لتر","s":0,"c":3400.0,"p":3608.26},{"n":"سخان اطلنطي 50لتر 2000واط","s":0,"c":3000.0,"p":4050.0},{"n":"سخان اطلنطي30لتر","s":0,"c":2450.0,"p":2650.0},{"n":"سخان اولبك50 لتر","s":2,"c":3800.0,"p":3574.0},{"n":"سخان اولمبك 10 لتر غاز ديجتال","s":0,"c":5300.0,"p":5916.67},{"n":"سخان اولمبك 50 لتر","s":-3,"c":3875.0,"p":4075.0},{"n":"سخان اولمبك80 التر","s":1,"c":4650.0,"p":0.0},{"n":"سخان تورنادو 6لتر","s":0,"c":3750.0,"p":3850.0},{"n":"سخان جراند 50","s":1,"c":2750.0,"p":3500.0},{"n":"سخان غاز فريش 6لتر","s":0,"c":3300.0,"p":3325.0},{"n":"سخان غاز ينفرسل 6لتر","s":0,"c":3280.0,"p":3390.0},{"n":"سخان فريش 50 لتر","s":3,"c":3050.0,"p":3025.0},{"n":"سخان فريش 50 لتر ديجيتل","s":0,"c":2500.0,"p":6500.0},{"n":"سخان فريش 55 لتر","s":1,"c":2600.0,"p":2800.0},{"n":"سخان فريش 6 لتر غاز","s":1,"c":3920.0,"p":4000.0},{"n":"سخان فريش 80 لتر","s":1,"c":3520.0,"p":0.0},{"n":"سخان كريازي 5 لتر غاز","s":0,"c":3550.0,"p":4183.33},{"n":"سخان ليفن 50لتر","s":0,"c":2900.0,"p":3150.0},{"n":"سخان ميديا 10 التر غاز","s":1,"c":5400.0,"p":6000.0},{"n":"سخان ميديا 6لتر غاز","s":0,"c":3500.0,"p":4400.0},{"n":"سخان ميديا10لتر غاز","s":-1,"c":5300.0,"p":5400.0},{"n":"سخان ميديا10لترغازsk","s":0,"c":5650.0,"p":5666.67},{"n":"سخان والبيك 50 التر","s":1,"c":3600.0,"p":0.0},{"n":"سخان يونفارسال 6 لتر غاز","s":0,"c":3500.0,"p":3775.0},{"n":"سلك ديش","s":8,"c":185.0,"p":120.43},{"n":"سلك ديش شفاف","s":3,"c":120.0,"p":0.0},{"n":"سلك ديش20","s":0,"c":45.0,"p":82.5},{"n":"سلم حديد","s":3,"c":1100.0,"p":1200.0},{"n":"سلم خشاب","s":1,"c":800.0,"p":0.0},{"n":"شاشة برفكس 43 اسمارت","s":0,"c":9300.0,"p":12700.0},{"n":"شاشة برموة 43 بوصة","s":0,"c":7500.0,"p":10500.0},{"n":"شاشة جاك 32 بوصة","s":0,"c":4800.0,"p":5500.0},{"n":"شاشة سامسونج 43 اسمارت6000","s":0,"c":12900.0,"p":14500.0},{"n":"شاشة سامسونج 58 اسمارت 8000","s":1,"c":20200.0,"p":21200.0},{"n":"شاشة سامسونج 65 بوصة","s":0,"c":22800.0,"p":23500.0},{"n":"شاشة فريش 43بوصة","s":0,"c":10200.0,"p":12700.0},{"n":"شاشه 32 ارماديلو","s":0,"c":4400.0,"p":4800.0},{"n":"شاشه 32 برفكس 32 عادي","s":0,"c":5200.0,"p":5800.0},{"n":"شاشه 32 ميراج عادي","s":0,"c":4600.0,"p":5300.0},{"n":"شاشه tcl55","s":1,"c":13500.0,"p":16000.0},{"n":"شاشه الترا 55بوصة","s":0,"c":12400.0,"p":16500.0},{"n":"شاشه تورمان 32","s":1,"c":3150.0,"p":0.0},{"n":"شاشه جاك 58","s":0,"c":15000.0,"p":17000.0},{"n":"شاشه جرونجكس 50 اسمارت","s":1,"c":14500.0,"p":17650.0},{"n":"شاشه سينكس 32","s":0,"c":4000.0,"p":6000.0},{"n":"شاشه عطا 43 سمارت","s":1,"c":8500.0,"p":10800.0},{"n":"شاشه عطا 43 عاديه","s":0,"c":7600.0,"p":9500.0},{"n":"شاشه موراجش 43 بوصة","s":1,"c":10900.0,"p":0.0},{"n":"شاشه هوهو 32 عاي","s":1,"c":4125.0,"p":4616.67},{"n":"شاشه هوهو 43 سمارت","s":0,"c":8700.0,"p":9500.0},{"n":"شاشه هير 32 اسمارت","s":0,"c":4700.0,"p":6950.0},{"n":"شحن سخان","s":3,"c":50.0,"p":350.0},{"n":"شفاط اكاي25سم","s":2,"c":510.0,"p":841.67},{"n":"شفاط اكاي30سم","s":1,"c":450.0,"p":860.0},{"n":"شفاط بلت ان بيكو 90 سم","s":0,"c":12000.0,"p":13500.0},{"n":"شفاط زجاج فريش","s":0,"c":630.0,"p":650.0},{"n":"شفاط فرست 25 سم","s":0,"c":650.0,"p":800.0},{"n":"شفاط فريش 15 سم مدور","s":-1,"c":540.0,"p":975.0},{"n":"شفاط فريش 20سم","s":0,"c":700.0,"p":832.0},{"n":"شفاط فريش25سم","s":5,"c":850.0,"p":918.89},{"n":"شفاط فريش30 سم","s":3,"c":883.12,"p":1020.0},{"n":"شفاط هاواي 35سم","s":0,"c":650.0,"p":1150.0},{"n":"شفاط هاي واي 30 سم","s":4,"c":530.0,"p":0.0},{"n":"شفاط هاي واي 30سم","s":-1,"c":530.0,"p":941.67},{"n":"شلته كرسي","s":3,"c":80.0,"p":124.12},{"n":"شواية كهربائية اكي","s":5,"c":440.0,"p":850.0},{"n":"شواية كهربائية اي هوم","s":0,"c":415.0,"p":787.5},{"n":"صاعق ناموس bullman","s":3,"c":590.0,"p":650.0},{"n":"صاعق ناموس ستار ماكس","s":4,"c":560.0,"p":850.0},{"n":"صاعق ناموس لوكسن","s":0,"c":580.0,"p":716.67},{"n":"صب الترا 8800","s":1,"c":1550.0,"p":2500.0},{"n":"صب الترا 8900","s":0,"c":1800.0,"p":4200.0},{"n":"صب تايجر","s":1,"c":700.0,"p":0.0},{"n":"صب تايجر 1020","s":3,"c":1650.0,"p":0.0},{"n":"صب تايجر 6بوصه","s":1,"c":1150.0,"p":0.0},{"n":"صب تايجر 8100","s":1,"c":3275.0,"p":3500.0},{"n":"صب تايجر 8200","s":1,"c":4275.0,"p":0.0},{"n":"صب تايجر 8500","s":1,"c":3275.0,"p":0.0},{"n":"صب تايجر8300","s":0,"c":4250.0,"p":5350.0},{"n":"صب جاما 8089","s":2,"c":2950.0,"p":3000.0},{"n":"صب زوم 6800","s":6,"c":1250.0,"p":0.0},{"n":"صب زيرو 5800","s":1,"c":950.0,"p":0.0},{"n":"صب زيرو 5820","s":1,"c":800.0,"p":1200.0},{"n":"صب زيرو 6400","s":1,"c":950.0,"p":0.0},{"n":"صب زيرو 6800","s":2,"c":1250.0,"p":1603.12},{"n":"صب زيرو 6820","s":-1,"c":1350.0,"p":1650.0},{"n":"صب زيرو 801","s":1,"c":2450.0,"p":0.0},{"n":"صب زيرو شحن 1020","s":-1,"c":3400.0,"p":3900.0},{"n":"صب زيرو شحن 662s","s":0,"c":2550.0,"p":2800.0},{"n":"صب زيرو شحن صغير670s","s":1,"c":475.0,"p":1050.0},{"n":"صب زيرو كبير شحن 801","s":0,"c":2450.0,"p":3250.0},{"n":"صب ميديا تيك","s":1,"c":3300.0,"p":0.0},{"n":"صب هامر","s":0,"c":1375.0,"p":1450.0},{"n":"صب هامر 8 بوصه","s":0,"c":1670.0,"p":2500.0},{"n":"طبق ديش","s":11,"c":300.0,"p":444.41},{"n":"طبق ديش شعبي","s":1,"c":160.0,"p":365.0},{"n":"طربيز مدوره","s":4,"c":320.0,"p":0.0},{"n":"طربيز مربعه","s":1,"c":220.0,"p":400.0},{"n":"طربيز مكوة","s":2,"c":1000.0,"p":0.0},{"n":"عجان ابلاك اند وايت","s":5,"c":1550.0,"p":1566.67},{"n":"عجان ارشا","s":1,"c":3750.0,"p":0.0},{"n":"عجان اي هوم 4.5 لتر","s":3,"c":1225.0,"p":2950.0},{"n":"عجان رفال","s":1,"c":4500.0,"p":5400.0},{"n":"عجان صغير","s":1,"c":1200.0,"p":0.0},{"n":"عجان هبورج","s":1,"c":1300.0,"p":1650.0},{"n":"غسالة توشيبا  نصف اوتو ماتك 12ك","s":0,"c":5800.0,"p":7150.0},{"n":"غسالة توشيبا 11ك sk","s":0,"c":15400.0,"p":16225.0},{"n":"غسالة توشيبا نصف اوتو ماتك 10ك","s":0,"c":6500.0,"p":7300.0},{"n":"غسالة جاك نص اتوماتك","s":1,"c":4500.0,"p":0.0},{"n":"غسالة فريش 7 كيلو","s":0,"c":4450.0,"p":4950.0},{"n":"غسالة فريش نصف اوتو ماتك 10دبل","s":0,"c":5500.0,"p":6514.29},{"n":"غسالة فريش نصف اوتو ماتك 10ك","s":0,"c":4750.0,"p":4875.0},{"n":"غسالة فريش نصف اوتو ماتك 12ك","s":1,"c":6900.0,"p":6725.0},{"n":"غسالة فريش نصف اوتو ماتك 12ك استلس","s":1,"c":6300.0,"p":0.0},{"n":"غسالة فريش10 كيلو جامبو","s":0,"c":6450.0,"p":6260.0},{"n":"غسالة كاسيل نصف اوتماتك 14ك","s":0,"c":6900.0,"p":7500.0},{"n":"غسالة هامبورج نص اتوماتيك 12ك","s":0,"c":5500.0,"p":6400.0},{"n":"غساله 11ك  LG","s":0,"c":14700.0,"p":16200.0},{"n":"غساله LGكيلو19","s":0,"c":25000.0,"p":26500.0},{"n":"غساله باب جنبي 10ك LG","s":0,"c":29000.0,"p":31500.0},{"n":"غساله بريفيكس 4كيلو عصاره","s":1,"c":2250.0,"p":0.0},{"n":"غساله توشيبا 11ك","s":0,"c":14800.0,"p":15700.0},{"n":"غساله توشيبا 13 mk","s":0,"c":17200.0,"p":17250.0},{"n":"غساله توشيبا 13ك sk","s":0,"c":17000.0,"p":16950.0},{"n":"غساله توشيبا 15كيلو","s":0,"c":18300.0,"p":19500.0},{"n":"غساله توشيبا 9ك","s":0,"c":10500.0,"p":11500.0},{"n":"غساله توشيبا 9ك  باب جنبي","s":0,"c":19500.0,"p":22000.0},{"n":"غساله جاك نص 10 ك","s":0,"c":4500.0,"p":4833.33},{"n":"غساله جراند نص اتوماتيك 12ك","s":0,"c":6200.0,"p":6280.0},{"n":"غساله شارب 9ك","s":0,"c":12500.0,"p":13900.0},{"n":"غساله عادي استلس","s":0,"c":3400.0,"p":3700.0},{"n":"غساله فريش 13 ك","s":0,"c":14500.0,"p":15500.0},{"n":"غساله فريش 4ك  عصاره اطفل","s":0,"c":2200.0,"p":2800.0},{"n":"غساله فريش 5ك","s":0,"c":1700.0,"p":2314.5},{"n":"غساله فريش حوض وحد11","s":0,"c":3500.0,"p":4050.0},{"n":"غساله فريش حوض وحد11ك","s":0,"c":3490.0,"p":3950.0},{"n":"غساله فريش نص 8ك","s":3,"c":4800.0,"p":0.0},{"n":"غساله فريش نص اتوماتيك 12ك","s":0,"c":7150.0,"p":7800.0},{"n":"غساله مدياه 8ك","s":2,"c":14200.0,"p":15400.0},{"n":"غساله مدياه 9 ك","s":1,"c":1660.0,"p":0.0},{"n":"غساله ميديا 10.5ك جنب","s":1,"c":21500.0,"p":0.0},{"n":"غساله ميديا 9ك","s":0,"c":9500.0,"p":10290.0},{"n":"غساله ميديا 9كيلو","s":0,"c":9500.0,"p":10600.0},{"n":"غساله ميديا باب جنبي 8ك","s":2,"c":14400.0,"p":0.0},{"n":"غساله ميديا نص اتوماتيك 12ك","s":0,"c":5900.0,"p":7375.0},{"n":"غساله ميديا نص اتوماتيك 14ك","s":1,"c":8500.0,"p":9600.0},{"n":"غساله هاير 10 ك سلفر تحميل علوي","s":0,"c":12150.0,"p":13000.0},{"n":"غساله15ك LG","s":0,"c":22200.0,"p":22600.0},{"n":"فرن تاتش 50 لتر","s":0,"c":2300.0,"p":3000.0},{"n":"فرن خبيز 120سم","s":2,"c":3300.0,"p":5000.0},{"n":"فرن خبيز صغير","s":0,"c":1950.0,"p":2000.0},{"n":"فرن خبيز عادة","s":1,"c":3000.0,"p":0.0},{"n":"فرن خبيز كبير","s":5,"c":3200.0,"p":4292.86},{"n":"فرن كهرباء سوكاني 70 لتر","s":1,"c":3350.0,"p":0.0},{"n":"فريزر النجم العربي341 لتر سلفر","s":3,"c":9000.0,"p":10650.0},{"n":"فريزر اي جي 341 لتر","s":1,"c":8800.0,"p":14200.0},{"n":"فريزر بساب 341 لتر","s":-1,"c":11200.0,"p":12100.0},{"n":"فريزر بساب 461 لتر","s":0,"c":14700.0,"p":17500.0},{"n":"فريزر بساب435 لتر","s":2,"c":12700.0,"p":13208.33},{"n":"فريزر بلوايس 260 لتر","s":1,"c":8900.0,"p":11400.0},{"n":"فريزر توشيبا  درج 7 ديجيتال اسود","s":1,"c":27300.0,"p":28200.0},{"n":"فريزر فرزن 341 لتر","s":0,"c":9200.0,"p":11400.0},{"n":"فريزر فرست 350 لتر","s":0,"c":9300.0,"p":10000.0},{"n":"فريزر فريش 330 لتر سلفر","s":1,"c":9500.0,"p":0.0},{"n":"فريزر كول استار 350 لتر","s":0,"c":9500.0,"p":11900.0},{"n":"فريزر هاربي 370لتر اسود","s":-1,"c":9000.0,"p":11500.0},{"n":"فريزر هاربي 370لتر سلفر","s":0,"c":9000.0,"p":11625.0},{"n":"فورن خبيز كبير","s":-2,"c":3000.0,"p":4450.0},{"n":"فورن كهربائي اكاي 55 لتر","s":-1,"c":1650.0,"p":2775.0},{"n":"فورن كهربائي جراند 50لتر","s":1,"c":2400.0,"p":0.0},{"n":"فورن كهربه اكاي 45 لتر","s":1,"c":1500.0,"p":1700.0},{"n":"فورن كهربه اكاي 45لتر","s":-1,"c":1525.0,"p":1925.0},{"n":"فورن كهربه اكاي 55 لتر","s":2,"c":1675.0,"p":2075.0},{"n":"قطع 1مجرج","s":10,"c":50.0,"p":112.5},{"n":"قطع 2مجرج","s":8,"c":80.0,"p":194.55},{"n":"قطع 4 مجرج","s":2,"c":170.0,"p":170.0},{"n":"قطع هوي","s":0,"c":75.0,"p":100.0},{"n":"كاتل استالس صغير 1.5 لتر","s":18,"c":166.67,"p":198.57},{"n":"كاتل استالس كبير 2 لتر","s":2,"c":400.0,"p":550.0},{"n":"كاتل دجيتال 1.5لتر","s":4,"c":750.0,"p":1150.0},{"n":"كاتل زجاج صغير","s":4,"c":330.0,"p":0.0},{"n":"كاتل زجاج فريش","s":1,"c":790.0,"p":0.0},{"n":"كاتل زجاج كبير 2 لتر براد","s":3,"c":330.0,"p":500.0},{"n":"كاتل زجاج وستلس","s":1,"c":425.0,"p":656.11},{"n":"كاتل ستارماكس جلد","s":2,"c":460.0,"p":860.0},{"n":"كاتل ستارماكس زجاج","s":0,"c":400.0,"p":983.33},{"n":"كانكة استالس","s":1,"c":250.0,"p":0.0},{"n":"كانكة زجاج","s":1,"c":350.0,"p":0.0},{"n":"كبة 6 لترWMaE","s":1,"c":775.0,"p":0.0},{"n":"كبة ارشة","s":0,"c":1100.0,"p":2400.0},{"n":"كبة سوكاني 6.5 لتر","s":0,"c":1740.0,"p":2225.0},{"n":"كبه ارشه","s":1,"c":1050.0,"p":2250.0},{"n":"كبه استار مكس","s":2,"c":1150.0,"p":0.0},{"n":"كبه برون","s":2,"c":750.0,"p":0.0},{"n":"كبه تورنيدو","s":1,"c":1300.0,"p":0.0},{"n":"كبه رفال","s":1,"c":900.0,"p":0.0},{"n":"كبه سوكاني 3لتر","s":1,"c":1200.0,"p":0.0},{"n":"كبه سوكاني 5لتر","s":-1,"c":1225.0,"p":1566.67},{"n":"كبه سوكاني 5لترونص","s":2,"c":1465.0,"p":0.0},{"n":"كبه سوكاني 6لترونص","s":5,"c":1970.0,"p":2166.67},{"n":"كبه فريش","s":2,"c":900.0,"p":0.0},{"n":"كبه ميديا تك","s":3,"c":900.0,"p":0.0},{"n":"كبه ميديا تك مجموعه","s":0,"c":1300.0,"p":1550.0},{"n":"كرسي","s":12,"c":250.0,"p":318.33},{"n":"كرسي السلطان","s":11,"c":300.0,"p":0.0},{"n":"كشاف","s":0,"c":175.0,"p":750.0},{"n":"كشاف جرند 3شمعه","s":11,"c":525.0,"p":690.0},{"n":"كشاف صغير","s":1,"c":300.0,"p":450.0},{"n":"كشاف ليد","s":5,"c":550.0,"p":700.0},{"n":"كولمان شعبي 22لتر","s":1,"c":300.0,"p":300.0},{"n":"لسفر hd","s":7,"c":487.5,"p":820.89},{"n":"لسفرHDبلتوس","s":2,"c":535.0,"p":0.0},{"n":"مباد جرامد 3 حنفيه","s":0,"c":5200.0,"p":6500.0},{"n":"مباد جرامد 3 حنفيه قرروره اسفل","s":0,"c":5800.0,"p":7000.0},{"n":"مبارد كول ستار ديجتال","s":1,"c":6500.0,"p":0.0},{"n":"مبرد  كول استار","s":-1,"c":3600.0,"p":6500.0},{"n":"مبرد اكي 3 حنفيه","s":2,"c":4000.0,"p":4420.0},{"n":"مبرد اكي 3 حنفيه باب","s":0,"c":4250.0,"p":4700.0},{"n":"مبرد اي هوم  3حنفيه","s":3,"c":4050.0,"p":4700.0},{"n":"مبرد اي هوم 3حنفي باب","s":0,"c":4250.0,"p":4700.0},{"n":"مبرد بلو ايس","s":-1,"c":3750.0,"p":5000.0},{"n":"مبرد جراند","s":1,"c":5300.0,"p":0.0},{"n":"مبرد كول ستار ديجتال","s":2,"c":2700.0,"p":7700.0},{"n":"مبرد كولدير 2حنفيه","s":1,"c":5700.0,"p":0.0},{"n":"مبرد كومكل 3 حنفيه","s":0,"c":4050.0,"p":6000.0},{"n":"محضر فطار","s":1,"c":1850.0,"p":0.0},{"n":"مخاده  160 متر","s":0,"c":190.0,"p":200.0},{"n":"مخاده 120متر","s":5,"c":150.0,"p":170.0},{"n":"مرتبه يانس 120\\195","s":0,"c":3600.0,"p":4280.0},{"n":"مرتبه يانس اكستر جولد 150\\195","s":0,"c":4800.0,"p":5800.0},{"n":"مرتبه يانس اكستر جولد 170\\200","s":0,"c":6700.0,"p":7000.0},{"n":"مرتبه يانس سوست منفصله","s":0,"c":8900.0,"p":9700.0},{"n":"مروح اكي  استاند18","s":-1,"c":750.0,"p":1136.15},{"n":"مروح اكي  حاط 18","s":0,"c":665.0,"p":947.5},{"n":"مروح الترا  سقف","s":3,"c":1100.0,"p":1400.0},{"n":"مروح اي هوم استاند 18","s":0,"c":765.0,"p":890.0},{"n":"مروح اي هوم حاط 18","s":0,"c":700.0,"p":1050.0},{"n":"مروح برفكس سقف","s":4,"c":1100.0,"p":1450.0},{"n":"مروح تورنادو استاند16","s":1,"c":2000.0,"p":0.0},{"n":"مروح تورنادو سقف","s":0,"c":1250.0,"p":1300.0},{"n":"مروح شعبي 18","s":0,"c":650.0,"p":800.0},{"n":"مروح فريش  ريتشي16","s":1,"c":1120.0,"p":1450.0},{"n":"مروح فريش  كاريوكا سقف","s":1,"c":1500.0,"p":0.0},{"n":"مروح فريش استاند جلا كسي","s":0,"c":1450.0,"p":1700.0},{"n":"مروح فريش حائط 16","s":1,"c":1500.0,"p":0.0},{"n":"مروح فريش حائط 18","s":0,"c":1650.0,"p":1800.0},{"n":"مروحة بولمان حاط18","s":3,"c":660.0,"p":933.33},{"n":"مروحة حجازي كول سقف","s":2,"c":1550.0,"p":2151.76},{"n":"مروحة فريش 18بوصة الشبح","s":4,"c":1850.0,"p":1950.0},{"n":"مروحة ميديا 1800 وات","s":1,"c":1900.0,"p":2185.71},{"n":"مروحة ميديا 1800 وات ريموت","s":2,"c":2150.0,"p":2400.0},{"n":"مروحه اكاي سقف","s":4,"c":900.0,"p":1138.75},{"n":"مروحه توشيبا 18","s":0,"c":2700.0,"p":3200.0},{"n":"مروحه رويل سقف","s":3,"c":900.0,"p":1808.33},{"n":"مروحه سقف كومس","s":1,"c":925.0,"p":0.0},{"n":"مروحه عمود هاي واي","s":0,"c":770.0,"p":962.5},{"n":"مروحه فريش استاند برايت 18بوصه","s":0,"c":3300.0,"p":3500.0},{"n":"مروحه فريش الشبح 20بوصه","s":2,"c":2130.0,"p":2300.0},{"n":"مروحه فريش سقف","s":2,"c":1530.0,"p":1682.5},{"n":"مروحه فريش كلاسيك ريموت 18بوصه","s":1,"c":1790.0,"p":0.0},{"n":"مروحه ميديا 1800 حاط","s":0,"c":1750.0,"p":1900.0},{"n":"مروحه ناشونال بوكس","s":0,"c":530.0,"p":600.0},{"n":"مروحه نتكل سقف","s":0,"c":883.33,"p":1031.67},{"n":"مروحه هاي واي حاط","s":2,"c":660.0,"p":1183.33},{"n":"مروحه وستون سقف","s":2,"c":1260.0,"p":1550.0},{"n":"مضرب بيض فريش","s":1,"c":850.0,"p":0.0},{"n":"مضرب ستارمكس","s":1,"c":540.0,"p":0.0},{"n":"مضرب سوكاني02017","s":2,"c":850.0,"p":1625.0},{"n":"مضرب سوكاني6621","s":0,"c":800.0,"p":1250.0},{"n":"مضرب لون ابيض","s":1,"c":350.0,"p":700.0},{"n":"مضرب نسكافيه صغير","s":5,"c":68.57,"p":141.32},{"n":"مضرب نسكافيه كبير","s":0,"c":280.0,"p":372.5},{"n":"مطحنة","s":2,"c":215.0,"p":0.0},{"n":"مفرمه اكي 2000 واط","s":0,"c":1850.0,"p":3500.0},{"n":"مفرند  لحمه بلاك انت ويت","s":1,"c":700.0,"p":0.0},{"n":"مكنسة باي نوسنك","s":1,"c":3000.0,"p":6000.0},{"n":"مكنسة تورنادو 1800وات","s":1,"c":4000.0,"p":0.0},{"n":"مكنسة جلاكسي","s":1,"c":1200.0,"p":0.0},{"n":"مكنسة سوكاني 4000وات","s":1,"c":3600.0,"p":3950.0},{"n":"مكنسة فريش 1600 وات","s":0,"c":2820.0,"p":2914.29},{"n":"مكنسة فريش 1600 وات استانلس","s":1,"c":3000.0,"p":0.0},{"n":"مكنسة فريش 1900 وات","s":1,"c":3550.0,"p":0.0},{"n":"مكنسة كوماكل","s":0,"c":2250.0,"p":4500.0},{"n":"مكنسة ميديا 1800 وات","s":-1,"c":3750.0,"p":4130.0},{"n":"مكنسه اكاي","s":1,"c":2325.0,"p":0.0},{"n":"مكنسه ال جي بدون كيس","s":0,"c":6300.0,"p":7500.0},{"n":"مكنسه ترنيتو 1600 وات","s":0,"c":2960.0,"p":4500.0},{"n":"مكنسه توشيبا برميل 2000 واط","s":0,"c":6300.0,"p":7000.0},{"n":"مكنسه سوكاني","s":1,"c":2500.0,"p":3500.0},{"n":"مكنسه سوكاني اتربه ومياه 2200وات","s":0,"c":3600.0,"p":4200.0},{"n":"مكنسه سوكاني اتربه ومياه 2200واط","s":1,"c":3500.0,"p":0.0},{"n":"مكواة سوكاني 1500 وات افقي","s":2,"c":1250.0,"p":1640.0},{"n":"مكواة سوكني1500 وات","s":-2,"c":600.0,"p":1283.33},{"n":"مكواه باناسونيك","s":1,"c":1350.0,"p":0.0},{"n":"مكواه براون","s":0,"c":1450.0,"p":2000.0},{"n":"مكواه تيفال","s":2,"c":1500.0,"p":2180.0},{"n":"مكواه فلبس","s":1,"c":1200.0,"p":0.0},{"n":"مكوه  سوكاني 1800 وات","s":-3,"c":625.0,"p":1475.0},{"n":"مكوه استارماكس  2000 وات","s":4,"c":930.0,"p":1462.5},{"n":"مكوه تورنيدو 1800","s":2,"c":930.0,"p":0.0},{"n":"مكوه تورنيدو 2000","s":0,"c":1050.0,"p":1250.0},{"n":"مكوه تورنيدو 22000","s":0,"c":1300.0,"p":1600.0},{"n":"مكوه تيفال2200 وات","s":1,"c":1350.0,"p":0.0},{"n":"مكوه سوكاني 1200 وات","s":2,"c":575.0,"p":0.0},{"n":"مكوه سوكاني 2200 وات","s":1,"c":800.0,"p":1025.0},{"n":"مكوه فريش 2200 وات","s":2,"c":1050.0,"p":1250.0},{"n":"مكوه كينود استاند","s":3,"c":3850.0,"p":4650.0},{"n":"مكوه كينود2100 وات","s":0,"c":1300.0,"p":1466.67},{"n":"مكوه هاي واي","s":2,"c":620.0,"p":0.0},{"n":"مكينة قهوه","s":5,"c":465.0,"p":950.0},{"n":"منشر حديد دبل","s":3,"c":1050.0,"p":1300.0},{"n":"منشر غسيل","s":4,"c":630.0,"p":833.33},{"n":"منشرغساله حديد","s":0,"c":950.0,"p":1175.0},{"n":"منظم غاز","s":-1,"c":145.0,"p":187.78},{"n":"ميكرويف اي هوم 50 لتر","s":1,"c":1675.0,"p":2000.0},{"n":"ميكرويف جنرال 50لتر","s":1,"c":2000.0,"p":0.0},{"n":"ميكرويف فريش 36لتر","s":1,"c":2600.0,"p":0.0},{"n":"ميكرويف فريش 50لتر","s":1,"c":2700.0,"p":0.0},{"n":"هاند بلندر","s":2,"c":750.0,"p":1150.0},{"n":"هاند بلندر ارشة","s":1,"c":980.0,"p":1100.0},{"n":"هاند بلندر ارشة 1/2","s":2,"c":625.0,"p":0.0},{"n":"هاند بلندر استار مكس","s":2,"c":1050.0,"p":1550.0},{"n":"هاند بلندر سوكاني 1\\3","s":0,"c":1200.0,"p":1650.0},{"n":"هاند بلندر سوكاني 1\\4","s":2,"c":1300.0,"p":0.0},{"n":"هاند بلندر سوكاني02013","s":1,"c":600.0,"p":1200.0},{"n":"هاند بلندر ميديا تك","s":2,"c":750.0,"p":0.0},{"n":"هاند بلندر هوهو 1000وات","s":3,"c":600.0,"p":1550.0},{"n":"هاند بليندر حور","s":1,"c":550.0,"p":0.0}];
-    const INITIAL_EXCEL_BAQI = [{"id":"BQ-1","name":"هيسام الخرط","phone":"","product":"بوتجاز ريلتك","total":13250.0,"paid":5000.0,"rem":8250.0},{"id":"BQ-2","name":"هاني السباك","phone":"","product":"مكنسه","total":500.0,"paid":0.0,"rem":500.0},{"id":"BQ-3","name":"عمي رافات","phone":"","product":"امبوبه","total":1850.0,"paid":0.0,"rem":1850.0},{"id":"BQ-4","name":"اسامه حمدي","phone":"01143834103","product":"تلفون رتمي","total":12300.0,"paid":12300.0,"rem":0.0},{"id":"BQ-5","name":"ام شاهين","phone":"","product":"كاتل زجاج وستلس","total":650.0,"paid":0.0,"rem":650.0},{"id":"BQ-6","name":"رضا  اسماعيل","phone":"","product":"بلاط شاي","total":500.0,"paid":500.0,"rem":0.0},{"id":"BQ-8","name":"سعيد ابو عطوه","phone":"","product":"خلاط اي هوم","total":1250.0,"paid":0.0,"rem":1250.0},{"id":"BQ-9","name":"محمود ناجي","phone":"01060203816","product":"شاشه جاج 32 عادي","total":6000.0,"paid":3000.0,"rem":3000.0},{"id":"BQ-10","name":"مجدي حنفي","phone":"","product":"بوتجاز رويا  كاست هيره","total":12000.0,"paid":9000.0,"rem":3000.0},{"id":"BQ-11","name":"ابو انس","phone":"01017222622","product":"باقي حساب","total":16800.0,"paid":0.0,"rem":16800.0},{"id":"BQ-15","name":"مجدي كامل","phone":"01004527076","product":"تكيف برفكس70 لتر","total":4750.0,"paid":5000.0,"rem":-250.0},{"id":"BQ-16","name":"محمد مصطفي ابو الغيط","phone":"01003625039","product":"شغل","total":3200.0,"paid":0.0,"rem":3200.0},{"id":"BQ-17","name":"معاز الكومي","phone":"01129888942","product":"تلاجه مني بار","total":700.0,"paid":0.0,"rem":700.0},{"id":"BQ-18","name":"محمود سمير","phone":"01113826518","product":"مروحه مديا","total":2500.0,"paid":1000.0,"rem":1500.0},{"id":"BQ-19","name":"سامي سمير","phone":"01157135724","product":"سخان","total":500.0,"paid":0.0,"rem":500.0},{"id":"BQ-20","name":"محمود فلنتينو","phone":"01098717545","product":"باقي حساب","total":1900.0,"paid":0.0,"rem":1900.0},{"id":"BQ-21","name":"محمد ناجح","phone":"01016673470","product":"تكيف برفكس 70لتر","total":5300.0,"paid":0.0,"rem":5300.0},{"id":"BQ-22","name":"ام احمد عويس","phone":"","product":"كاتل استالس و زجاج","total":650.0,"paid":0.0,"rem":650.0},{"id":"BQ-23","name":"حمدان زلط","phone":"01065626255","product":"باقي حساب","total":950.0,"paid":0.0,"rem":950.0},{"id":"BQ-28","name":"عبداله شعبان","phone":"","product":"مروحه وكلمن","total":1300.0,"paid":1300.0,"rem":0.0},{"id":"BQ-30","name":"ايه فرحات كوتش","phone":"01061760468","product":"كاتل زجاج وستلس","total":750.0,"paid":0.0,"rem":750.0},{"id":"BQ-32","name":"محمد جمال زانتي","phone":"01158678019","product":"باقي حساب","total":3200.0,"paid":2000.0,"rem":1200.0},{"id":"BQ-34","name":"محمد ناصر","phone":"01111539527","product":"مروحه","total":830.0,"paid":0.0,"rem":830.0},{"id":"BQ-35","name":"جهاد جميل","phone":"01040504739","product":"كاتل استالس بي زجاج","total":650.0,"paid":0.0,"rem":650.0},{"id":"BQ-36","name":"سيد ابو شكر","phone":"01118882212","product":"باقي حساب","total":50175.0,"paid":43800.0,"rem":6375.0},{"id":"BQ-38","name":"محمدمصطفي","phone":"01003625039","product":"حجزي شفاط 20س","total":32000.0,"paid":0.0,"rem":32000.0},{"id":"BQ-39","name":"وليد حنفي","phone":"","product":"مكواه","total":2000.0,"paid":0.0,"rem":2000.0},{"id":"BQ-40","name":"اميره زغلول","phone":"","product":"سلفه","total":2300.0,"paid":0.0,"rem":2300.0},{"id":"BQ-41","name":"ماما","phone":"","product":"سلفه","total":1100.0,"paid":0.0,"rem":1100.0},{"id":"BQ-43","name":"عمي خالد اللي في الشارع","phone":"","product":"كولمن 20 لتر","total":650.0,"paid":400.0,"rem":250.0},{"id":"BQ-44","name":"محمد زغلول","phone":"","product":"سلفه","total":2000.0,"paid":0.0,"rem":2000.0},{"id":"BQ-49","name":"ابوانس","phone":"01017222622","product":"خلاط BLNTR","total":2100.0,"paid":0.0,"rem":2100.0},{"id":"BQ-51","name":"كريم تبع اسرء محمد","phone":"01157755780","product":"تكيف برفكس","total":5000.0,"paid":5000.0,"rem":0.0},{"id":"BQ-52","name":"محمد ناصر","phone":"","product":"طبق شعبي","total":160.0,"paid":280.0,"rem":-120.0},{"id":"BQ-53","name":"محمود مصطفي","phone":"01273332504","product":"تكيف وحد ونص مديا","total":21000.0,"paid":10000.0,"rem":11000.0},{"id":"BQ-54","name":"محمد وليد قدري","phone":"01080055777","product":"تكيف وحد ونص مديا","total":23000.0,"paid":26500.0,"rem":-3500.0},{"id":"BQ-55","name":"عميل كود 55","phone":"","product":"","total":0,"paid":5000.0,"rem":-5000.0},{"id":"BQ-56","name":"سيد شعبان","phone":"","product":"تكيف وحد ونص مديا","total":23000.0,"paid":15000.0,"rem":8000.0},{"id":"BQ-57","name":"سعيد الدلي","phone":"","product":"شفاط ومروحه","total":2450.0,"paid":0.0,"rem":2450.0},{"id":"BQ-58","name":"الشيخ اسامه اطيخ","phone":"","product":"مكوه ومروحه فريش","total":3400.0,"paid":3400.0,"rem":0.0},{"id":"BQ-59","name":"ام محمود تبع رضا بكري","phone":"","product":"مبرد كول استار","total":8500.0,"paid":7000.0,"rem":1500.0},{"id":"BQ-60","name":"ام محمود تبع رضا بكري","phone":"","product":"تكيف صحروي فريش","total":4500.0,"paid":0.0,"rem":4500.0},{"id":"BQ-62","name":"رواش جاد","phone":"01110476756","product":"مروحه حجازي","total":2250.0,"paid":1500.0,"rem":750.0},{"id":"BQ-63","name":"عوطف عادل","phone":"01106456514","product":"خلاط سلفر دفيه","total":2550.0,"paid":0.0,"rem":2550.0},{"id":"BQ-64","name":"ام حبيبه هاله","phone":"","product":"شوايه كهرباء +كنكه قهوه","total":1800.0,"paid":1000.0,"rem":800.0},{"id":"BQ-65","name":"ام حبيبه رقم 2","phone":"","product":"كاتل تجتل زجاج","total":1250.0,"paid":200.0,"rem":1050.0}];
-
-    const KEY_INV = 'alabd_inventory_v1';
-    const KEY_TXNS = 'alabd_transactions_v1';
-    const KEY_BAQI = 'alabd_baqi_v1';
-    const todayStr = new Date().toISOString().split('T')[0];
-    let saleCart = [];
-
-    window.addEventListener('DOMContentLoaded', () => {
-      if (!localStorage.getItem(KEY_INV)) {
-        localStorage.setItem(KEY_INV, JSON.stringify(INITIAL_EXCEL_INVENTORY));
-      }
-      if (!localStorage.getItem(KEY_BAQI)) {
-        localStorage.setItem(KEY_BAQI, JSON.stringify(INITIAL_EXCEL_BAQI));
-      }
-      document.getElementById('saleDate').value = todayStr;
-      document.getElementById('historyFilterDate').value = todayStr;
-      refreshAll();
-    });
-
-    function getInventory() { return JSON.parse(localStorage.getItem(KEY_INV) || '[]'); }
-    function saveInventory(list) { localStorage.setItem(KEY_INV, JSON.stringify(list)); }
-    function getTransactions() { return JSON.parse(localStorage.getItem(KEY_TXNS) || '[]'); }
-    function saveTransactions(list) { localStorage.setItem(KEY_TXNS, JSON.stringify(list)); }
-    function getBaqi() { return JSON.parse(localStorage.getItem(KEY_BAQI) || '[]'); }
-    function saveBaqi(list) { localStorage.setItem(KEY_BAQI, JSON.stringify(list)); }
-
-    function switchView(viewId) {
-      ['inventory', 'sales', 'incoming', 'baqi', 'daily'].forEach(v => {
-        document.getElementById(`view-${v}`).classList.add('hidden');
-        document.getElementById(`nav-${v}`).className = 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition';
-      });
-      document.getElementById(`view-${viewId}`).classList.remove('hidden');
-      document.getElementById(`nav-${viewId}`).className = 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30';
-      refreshAll();
-    }
-
-    function refreshAll() {
-      const inv = getInventory();
-      const txns = getTransactions();
-
-      const inStockCount = inv.filter(i => i.s > 0).length;
-      const totalUnits = inv.reduce((sum, i) => sum + Math.max(0, i.s), 0);
-      const totalCostVal = inv.reduce((sum, i) => sum + (Math.max(0, i.s) * (i.c || 0)), 0);
-      const todaySales = txns.filter(t => t.type === 'sale' && t.date === todayStr).reduce((sum, t) => sum + t.total, 0);
-
-      document.getElementById('statTotalItems').innerText = `${inv.length} صنف`;
-      document.getElementById('statInStockCount').innerText = `متوفر بالمخزن: ${inStockCount} صنف`;
-      document.getElementById('statTotalUnits').innerText = `${totalUnits.toLocaleString()} قطعة`;
-      document.getElementById('statTotalCostValue').innerText = `${Math.round(totalCostVal).toLocaleString()} ج.م`;
-      document.getElementById('statTodaySales').innerText = `${todaySales.toLocaleString()} ج.م`;
-
-      document.getElementById('allProductsDatalist').innerHTML = inv.map(i => `<option value="${i.n}">`).join('');
-
-      renderInventoryTable();
-      renderBaqiTable();
-      renderHistoryTable();
-    }
-
-    function renderInventoryTable() {
-      const inv = getInventory();
-      const search = (document.getElementById('invSearchInput').value || '').trim().toLowerCase();
-      const filter = document.getElementById('invStockFilter').value;
-
-      const filtered = inv.filter(item => {
-        if (!item.n.toLowerCase().includes(search)) return false;
-        if (filter === 'available') return item.s > 0;
-        if (filter === 'zero') return item.s === 0;
-        if (filter === 'negative') return item.s < 0;
-        return true;
-      });
-
-      const tbody = document.getElementById('inventoryTableBody');
-      if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-500">لا توجد أصناف مطابقة للبحث.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = filtered.map((item, idx) => {
-        let badgeClass = 'bg-slate-800 text-slate-400';
-        if (item.s > 0) badgeClass = 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-        if (item.s < 0) badgeClass = 'bg-rose-500/20 text-rose-400 border border-rose-500/30';
-        const rowVal = Math.max(0, item.s) * (item.c || 0);
-
-        return `
-          <tr class="hover:bg-slate-800/40">
-            <td class="p-2.5 text-slate-500 font-mono">${idx + 1}</td>
-            <td class="p-2.5 font-bold text-white">${item.n}</td>
-            <td class="p-2.5 text-center">
-              <span class="px-2.5 py-0.5 rounded-lg font-black font-mono ${badgeClass}">${item.s}</span>
-            </td>
-            <td class="p-2.5 text-blue-400 font-mono">${(item.c || 0).toLocaleString()} ج</td>
-            <td class="p-2.5 text-amber-400 font-mono">${(item.p || 0).toLocaleString()} ج</td>
-            <td class="p-2.5 text-slate-300 font-mono">${Math.round(rowVal).toLocaleString()} ج</td>
-            <td class="p-2.5 text-center">
-              <button onclick="editInventoryItem('${item.n.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-slate-800 hover:bg-amber-600 text-slate-300 hover:text-white rounded-lg text-[11px] font-bold transition">
-                <i class="fa-solid fa-pen"></i> تعديل
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function editInventoryItem(itemName) {
-      const inv = getInventory();
-      const item = inv.find(i => i.n === itemName);
-      if (!item) return;
-
-      Swal.fire({
-        title: `تعديل: ${item.n}`,
-        html: `
-          <div class="text-right space-y-2.5 text-xs">
-            <div>
-              <label class="block text-slate-300 mb-1">الرصيد الحالي بالمخزن:</label>
-              <input id="ed-stock" type="number" value="${item.s}" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
-            </div>
-            <div>
-              <label class="block text-blue-400 mb-1">تكلفة القطعة (ج.م):</label>
-              <input id="ed-cost" type="number" step="any" value="${item.c || 0}" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-blue-400 font-bold">
-            </div>
-            <div>
-              <label class="block text-amber-400 mb-1">سعر البيع الاسترشادي (ج.م):</label>
-              <input id="ed-price" type="number" step="any" value="${item.p || 0}" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-amber-400 font-bold">
-            </div>
+  <!-- Modal: تقفيل الوردية اليومية (Z-Report) -->
+  <div id="dailyShiftModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-3xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-solid fa-calculator text-blue-500"></i> جرد وتقفيل الوردية الحالية
+        </h3>
+        <button onclick="closeModal('dailyShiftModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center">
+          <span class="text-slate-600 dark:text-slate-400">كاش المبيعات المباشرة بالوردية:</span>
+          <b class="text-emerald-600 dark:text-emerald-400 text-sm font-bold" id="shiftTodaySalesCash">0 ج</b>
+        </div>
+        <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center">
+          <span class="text-slate-600 dark:text-slate-400">أقساط محصلة في الدرج بالوردية:</span>
+          <b class="text-emerald-600 dark:text-emerald-400 text-sm font-bold" id="shiftTodayInstCash">0 ج</b>
+        </div>
+        <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center">
+          <span class="text-slate-600 dark:text-slate-400">مصاريف ونولون خرجت بالوردية:</span>
+          <b class="text-rose-600 dark:text-rose-400 text-sm font-bold" id="shiftTodayExpenses">0 ج</b>
+        </div>
+        <div class="p-4 bg-blue-50 dark:bg-blue-950/40 rounded-2xl border border-blue-200 dark:border-blue-500/30 flex justify-between items-center">
+          <div>
+            <span class="block text-slate-500 dark:text-slate-400 text-[11px] font-semibold">الصافي الفعلي الواجب وجوده في الدرج:</span>
+            <b class="text-xl font-black text-blue-700 dark:text-cyan-400 mt-0.5 block" id="shiftNetDrawerCash">0 ج.م</b>
           </div>
-        `,
-        background: '#0f172a', color: '#f8fafc',
-        showCancelButton: true, confirmButtonText: 'حفظ', cancelButtonText: 'إلغاء'
-      }).then(res => {
-        if (res.isConfirmed) {
-          item.s = parseInt(document.getElementById('ed-stock').value) || 0;
-          item.c = parseFloat(document.getElementById('ed-cost').value) || 0;
-          item.p = parseFloat(document.getElementById('ed-price').value) || 0;
-          saveInventory(inv);
-          refreshAll();
-        }
-      });
-    }
+          <button onclick="printDailyShiftReport()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow">
+            طباعة تقرير 🖨️
+          </button>
+        </div>
 
-    function openAddNewItemModal() {
-      Swal.fire({
-        title: 'إضافة صنف جديد للمخزن',
-        html: `
-          <div class="text-right space-y-2.5 text-xs">
-            <div>
-              <label class="block text-slate-300 mb-1">اسم الصنف / الجهاز *</label>
-              <input id="new-name" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white font-bold">
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <div>
-                <label class="block text-slate-300 mb-1">العدد</label>
-                <input id="new-stock" type="number" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-white text-center font-bold">
-              </div>
-              <div>
-                <label class="block text-blue-400 mb-1">التكلفة</label>
-                <input id="new-cost" type="number" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-blue-400 text-center font-bold">
-              </div>
-              <div>
-                <label class="block text-amber-400 mb-1">سعر البيع</label>
-                <input id="new-price" type="number" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-amber-400 text-center font-bold">
-              </div>
-            </div>
+        <!-- عرض سجل حركات الوردية النشطة -->
+        <div class="pt-2">
+          <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check text-cyan-500"></i> سجل الحركات داخل الوردية الحالية (<span id="activeShiftLogsCount">0</span>):
+          </h4>
+          <div id="activeShiftLogsPreview" class="max-h-40 overflow-y-auto custom-scrollbar space-y-1.5 bg-slate-50 dark:bg-[#080d19] p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <p class="text-center text-slate-400 py-2">لا توجد حركات مسجلة في الوردية المفتوحة.</p>
           </div>
-        `,
-        background: '#0f172a', color: '#f8fafc',
-        showCancelButton: true, confirmButtonText: 'إضافة', cancelButtonText: 'إلغاء'
-      }).then(res => {
-        if (res.isConfirmed) {
-          const n = document.getElementById('new-name').value.trim();
-          if (!n) return;
-          const inv = getInventory();
-          inv.unshift({
-            n,
-            s: parseInt(document.getElementById('new-stock').value) || 0,
-            c: parseFloat(document.getElementById('new-cost').value) || 0,
-            p: parseFloat(document.getElementById('new-price').value) || 0
-          });
-          saveInventory(inv);
-          refreshAll();
-        }
-      });
-    }
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="closeDailyShiftAndArchive()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow">
+          إغلاق الوردية وحفظها بالأرشيف
+        </button>
+        <button onclick="closeModal('dailyShiftModal')" class="px-5 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
 
-    function onSelectSaleItem() {
-      const val = document.getElementById('saleItemInput').value.trim();
-      const item = getInventory().find(i => i.n === val);
-      const hint = document.getElementById('saleItemStockHint');
-      if (item) {
-        hint.innerText = `الرصيد المتاح: ${item.s} | التكلفة: ${item.c} ج`;
-        if (item.p > 0) document.getElementById('saleItemPrice').value = Math.round(item.p);
-      } else {
-        hint.innerText = 'الرصيد المتاح: -';
-      }
-    }
+  <!-- Modal: عرض سجل حركات وردية مؤرشفة -->
+  <div id="viewShiftLogsModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+            <i class="fa-solid fa-clipboard-list text-blue-500"></i> سجل حركات الوردية <span id="vslShiftIdLabel" class="text-cyan-400 font-mono">--</span>
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5" id="vslShiftMetaLabel">--</p>
+        </div>
+        <button onclick="closeModal('viewShiftLogsModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-[#080d19]/60 custom-scrollbar">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="p-2.5">الوقت</th>
+              <th class="p-2.5">نوع الحركة</th>
+              <th class="p-2.5">البيان والتفاصيل</th>
+              <th class="p-2.5">المبلغ</th>
+            </tr>
+          </thead>
+          <tbody id="vslShiftLogsTbody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-300"></tbody>
+        </table>
+      </div>
+      <button onclick="closeModal('viewShiftLogsModal')" class="w-full py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white rounded-2xl text-xs font-bold">إغلاق</button>
+    </div>
+  </div>
 
-    function addItemToSaleCart() {
-      const name = document.getElementById('saleItemInput').value.trim();
-      const qty = parseInt(document.getElementById('saleItemQty').value) || 1;
-      const price = parseFloat(document.getElementById('saleItemPrice').value) || 0;
-      if (!name || price <= 0) {
-        alert('يرجى اختيار الصنف وإدخال سعر البيع!');
-        return;
-      }
-      saleCart.push({ name, qty, price, total: qty * price });
-      document.getElementById('saleItemInput').value = '';
-      document.getElementById('saleItemQty').value = 1;
-      document.getElementById('saleItemPrice').value = '';
-      document.getElementById('saleItemStockHint').innerText = 'الرصيد المتاح: -';
-      renderSaleCart();
-    }
+  <!-- منطقة الطباعة الحرارية للإيصالات (Thermal Printer 80mm) -->
+  <div id="printableReceiptArea" class="hidden"></div>
 
-    function renderSaleCart() {
-      const tbody = document.getElementById('saleCartBody');
-      tbody.innerHTML = saleCart.map((c, idx) => `
-        <tr>
-          <td class="p-2 font-bold text-white">${c.name}</td>
-          <td class="p-2 text-center">${c.qty}</td>
-          <td class="p-2">${c.price.toLocaleString()}</td>
-          <td class="p-2 font-bold text-amber-400">${c.total.toLocaleString()} ج</td>
-          <td class="p-2 text-center"><button onclick="saleCart.splice(${idx},1);renderSaleCart()" class="text-rose-500">X</button></td>
-        </tr>
-      `).join('');
-      const total = saleCart.reduce((s, c) => s + c.total, 0);
-      document.getElementById('saleCartTotal').innerText = `${total.toLocaleString()} ج.م`;
-      document.getElementById('salePaidAmount').value = total;
-      updateSaleRemaining();
-    }
+  <!-- Modal 1: فاتورة بيع جديدة -->
+  <div id="newSaleModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-2xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 flex items-center justify-center text-sm"><i class="fa-solid fa-cart-plus"></i></span>
+          إنشاء فاتورة بيع جديدة
+        </h3>
+        <button onclick="closeModal('newSaleModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
 
-    function updateSaleRemaining() {
-      const total = saleCart.reduce((s, c) => s + c.total, 0);
-      const paid = parseFloat(document.getElementById('salePaidAmount').value) || 0;
-      document.getElementById('saleCartRemaining').innerText = `${(total - paid).toLocaleString()} ج.م`;
-    }
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">نظام البيع *</label>
+        <select id="saleTypeSelect" onchange="toggleInstallmentFields()" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-700 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 font-bold">
+          <option value="cash" selected>بيع كاش</option>
+          <option value="installment">بيع بالتقسيط</option>
+        </select>
+      </div>
 
-    function saveSaleInvoice() {
-      const client = document.getElementById('saleClientName').value.trim() || 'عميل نقدي';
-      const saleType = document.getElementById('saleType').value;
-      const date = document.getElementById('saleDate').value || todayStr;
-      if (saleCart.length === 0) {
-        alert('أضف صنفاً واحداً على الأقل للفاتورة!');
-        return;
-      }
-      const total = saleCart.reduce((s, c) => s + c.total, 0);
-      const paid = parseFloat(document.getElementById('salePaidAmount').value) || 0;
-      const rem = total - paid;
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">اسم العميل *</label>
+          <input type="text" id="saleCustomerName" placeholder="مثال: محمود محمد" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">هاتف العميل *</label>
+          <input type="tel" id="saleCustomerPhone" placeholder="010xxxxxxxx" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 transition">
+        </div>
+      </div>
 
-      const inv = getInventory();
-      saleCart.forEach(c => {
-        const found = inv.find(i => i.n === c.name);
-        if (found) found.s -= c.qty;
-      });
-      saveInventory(inv);
+      <div id="guarantorAndNationalIdBox" class="space-y-3 bg-slate-100 dark:bg-slate-900/60 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 hidden">
+        <div>
+          <label class="block text-xs font-semibold text-blue-600 dark:text-cyan-400 mb-1">الرقم القومي للعميل</label>
+          <input type="text" id="saleCustomerNationalId" maxlength="14" placeholder="الرقم القومي للعميل (14 رقم)" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">اسم الضامن</label>
+            <input type="text" id="saleGuarantorName" placeholder="الاسم رباعي" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">هاتف الضامن</label>
+            <input type="tel" id="saleGuarantorPhone" placeholder="هاتف الضامن" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">الرقم القومي للضامن</label>
+            <input type="text" id="saleGuarantorNationalId" maxlength="14" placeholder="14 رقم" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
+          </div>
+        </div>
+      </div>
 
-      if (rem > 0) {
-        const baqi = getBaqi();
-        baqi.unshift({
-          id: 'BQ-' + Date.now(),
-          name: client,
-          phone: '',
-          product: saleCart.map(i => i.name).join(' + '),
-          total,
-          paid,
-          rem
-        });
-        saveBaqi(baqi);
-      }
+      <!-- اختيار الجهاز من المخزن -->
+      <div class="bg-slate-50 dark:bg-[#080d19] p-4 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3.5 relative">
+        <div class="relative">
+          <label class="block text-xs font-semibold text-blue-600 dark:text-cyan-400 mb-1.5">ابحث عن صنف من المخزن *</label>
+          <div class="relative">
+            <input type="text" id="saleDeviceInput" oninput="handleDeviceSearchInput(this.value)" onfocus="handleDeviceSearchInput(this.value)" placeholder="اكتب حرف (ت، غ، ش...) للاختيار من المخزن..." autocomplete="off" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-700/80 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500 pr-10 transition">
+            <span class="absolute right-3.5 top-3.5 text-slate-400"><i class="fa-solid fa-magnifying-glass"></i></span>
+          </div>
+          <div id="deviceSearchResultsList" class="absolute z-50 right-0 left-0 mt-1.5 bg-white dark:bg-[#0b101e] border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl max-h-48 overflow-y-auto custom-scrollbar hidden"></div>
+          <p id="selectedDeviceBadge" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p>
+        </div>
 
-      const txns = getTransactions();
-      txns.unshift({
-        id: 'TX-' + Date.now(),
-        type: 'sale',
-        saleType,
-        date,
-        party: client,
-        items: [...saleCart],
-        total,
-        paid,
-        remaining: rem
-      });
-      saveTransactions(txns);
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">الكمية المطلوبة</label>
+            <input type="number" id="saleItemQtyInput" value="1" min="1" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500 text-center font-black">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">سعر القطعة كاش (ج.م)</label>
+            <input type="number" id="saleItemPriceInput" placeholder="0" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-emerald-600 dark:text-emerald-400 text-xs outline-none focus:border-cyan-500 font-bold">
+          </div>
+        </div>
 
-      saleCart = [];
-      document.getElementById('saleClientName').value = '';
-      renderSaleCart();
-      refreshAll();
-      Swal.fire({ icon: 'success', title: 'تم حفظ الفاتورة وخصم الكمية من المخزن!', timer: 1400, showConfirmButton: false });
-    }
-
-    function saveIncomingStock() {
-      const name = document.getElementById('incItemName').value.trim();
-      const supplier = document.getElementById('incSupplier').value.trim() || 'مورد';
-      const qty = parseInt(document.getElementById('incQty').value) || 1;
-      const cost = parseFloat(document.getElementById('incUnitCost').value) || 0;
-      if (!name || qty <= 0) {
-        alert('يرجى إدخال اسم الصنف والكمية!');
-        return;
-      }
-
-      const inv = getInventory();
-      const found = inv.find(i => i.n === name);
-      if (found) {
-        found.s += qty;
-        if (cost > 0) found.c = cost;
-      } else {
-        inv.unshift({ n: name, s: qty, c: cost, p: 0 });
-      }
-      saveInventory(inv);
-
-      const txns = getTransactions();
-      txns.unshift({
-        id: 'TX-' + Date.now(),
-        type: 'incoming',
-        saleType: 'وارد',
-        date: todayStr,
-        party: supplier,
-        items: [{ name, qty, price: cost, total: qty * cost }],
-        total: qty * cost,
-        paid: qty * cost,
-        remaining: 0
-      });
-      saveTransactions(txns);
-
-      document.getElementById('incItemName').value = '';
-      document.getElementById('incQty').value = 1;
-      document.getElementById('incUnitCost').value = '';
-      refreshAll();
-      Swal.fire({ icon: 'success', title: 'تمت إضافة البضاعة للمخزن وتحديث الرصيد!', timer: 1400, showConfirmButton: false });
-    }
-
-    // كشف باقي الحساب
-    function renderBaqiTable() {
-      const baqi = getBaqi();
-      const totalRem = baqi.reduce((s, b) => s + (b.rem || 0), 0);
-      document.getElementById('baqiTotalSum').innerText = `${totalRem.toLocaleString()} ج.م`;
-
-      const tbody = document.getElementById('baqiTableBody');
-      tbody.innerHTML = baqi.map((b, idx) => `
-        <tr class="hover:bg-slate-800/40">
-          <td class="p-2.5 font-bold text-white">${b.name}</td>
-          <td class="p-2.5 font-mono text-slate-400">${b.phone || '-'}</td>
-          <td class="p-2.5 text-slate-300">${b.product || '-'}</td>
-          <td class="p-2.5 font-bold">${(b.total || 0).toLocaleString()} ج</td>
-          <td class="p-2.5 text-emerald-400 font-bold">${(b.paid || 0).toLocaleString()} ج</td>
-          <td class="p-2.5 font-black ${b.rem > 0 ? 'text-rose-400' : 'text-emerald-400'}">${(b.rem || 0).toLocaleString()} ج</td>
-          <td class="p-2.5 text-center">
-            <button onclick="collectBaqiPayment(${idx})" class="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 rounded-lg text-[11px] font-bold transition">
-              + تحصيل
+        <div>
+          <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">السيريال نمبر للأجهزة (اختياري)</label>
+          <div class="flex gap-2">
+            <input type="text" id="saleItemSerialInput" placeholder="اكتب السيريال أو افحصه بالكاميرا" class="flex-1 bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
+            <button type="button" onclick="openBarcodeScanner('saleItemSerialInput')" class="px-3.5 py-2.5 bg-slate-200 dark:bg-slate-800 text-blue-600 dark:text-cyan-400 rounded-2xl border border-slate-300 dark:border-slate-700 text-xs">
+              <i class="fa-solid fa-camera"></i>
             </button>
-          </td>
-        </tr>
-      `).join('');
-    }
+          </div>
+        </div>
 
-    function collectBaqiPayment(idx) {
-      const baqi = getBaqi();
-      const b = baqi[idx];
-      const amt = parseFloat(prompt(`تحصيل دفعة من (${b.name}) - المتبقي: ${b.rem} ج.م:`));
-      if (!amt || amt <= 0) return;
-      b.paid = (b.paid || 0) + amt;
-      b.rem = (b.rem || 0) - amt;
-      saveBaqi(baqi);
-      refreshAll();
-    }
+        <button type="button" onclick="addItemToSaleCart()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-plus"></i> إضافة الجهاز للسلة
+        </button>
+      </div>
 
-    // سجل الحركات
-    function renderHistoryTable() {
-      const filterDate = document.getElementById('historyFilterDate').value;
-      const txns = getTransactions().filter(t => !filterDate || t.date === filterDate);
-      const tbody = document.getElementById('historyTableBody');
+      <!-- سلة الفاتورة -->
+      <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-[#080d19]/60 custom-scrollbar">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-100 dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="p-2.5">الجهاز</th>
+              <th class="p-2.5">السيريال</th>
+              <th class="p-2.5 text-center">العدد</th>
+              <th class="p-2.5">السعر</th>
+              <th class="p-2.5">الإجمالي</th>
+              <th class="p-2.5 text-center">حذف</th>
+            </tr>
+          </thead>
+          <tbody id="saleCartTbody" class="divide-y divide-slate-200 dark:divide-slate-800/80 text-slate-800 dark:text-slate-300">
+            <tr><td colspan="6" class="p-4 text-center text-slate-400">السلة فارغة. اختر صنفاً من المخزن لإضافته.</td></tr>
+          </tbody>
+        </table>
+      </div>
 
-      if (txns.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-500">لا توجد حركات مسجلة في هذا التاريخ.</td></tr>';
-        return;
-      }
+      <div class="flex justify-between items-center p-3 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+        <span class="font-bold text-slate-700 dark:text-slate-300">إجمالي الأجهزة بالسلة (كاش):</span>
+        <b id="saleCartGrandTotalDisplay" class="text-sm font-black text-emerald-600 dark:text-emerald-400">0 ج.م</b>
+      </div>
 
-      tbody.innerHTML = txns.map(t => {
-        const itemsStr = t.items.map(i => `${i.name} (${i.qty} × ${i.price})`).join(' | ');
-        const typeBadge = t.type === 'sale'
-          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">مبيعات (${t.saleType})</span>`
-          : `<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 font-bold">وارد مخزن</span>`;
+      <!-- حقول التقسيط -->
+      <div id="installmentFieldsBox" class="space-y-3 bg-blue-50 dark:bg-gradient-to-r dark:from-blue-950/30 dark:to-indigo-950/30 p-4 rounded-3xl border border-blue-200 dark:border-blue-500/20 hidden">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">المقدم المدفوع (ج.م)</label>
+            <input type="number" id="instDownPayment" value="0" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-emerald-600 dark:text-emerald-400 font-bold text-xs outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">مدة التقسيط (شهور)</label>
+            <input type="number" id="instMonths" value="10" min="1" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white font-bold text-xs outline-none focus:border-blue-500">
+          </div>
+        </div>
 
-        return `
-          <tr>
-            <td class="p-2.5 font-mono text-slate-400">${t.date}</td>
-            <td class="p-2.5">${typeBadge}</td>
-            <td class="p-2.5 font-bold text-white">${t.party}</td>
-            <td class="p-2.5 text-slate-300">${itemsStr}</td>
-            <td class="p-2.5 font-bold text-amber-400">${t.total.toLocaleString()} ج</td>
-            <td class="p-2.5 text-emerald-400 font-bold">${t.paid.toLocaleString()} ج</td>
-            <td class="p-2.5 text-rose-400 font-bold">${t.remaining.toLocaleString()} ج</td>
-            <td class="p-2.5 text-center space-x-1 space-x-reverse">
-              <button onclick="sendTxnWhatsApp('${t.id}')" class="text-emerald-400 hover:text-emerald-300"><i class="fa-brands fa-whatsapp"></i></button>
-              <button onclick="deleteTxn('${t.id}')" class="text-rose-500 hover:text-rose-400"><i class="fa-solid fa-trash-can"></i></button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">نسبة الفائدة الكلية (%)</label>
+            <input type="number" id="instInterestRate" value="35" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-blue-600 dark:text-cyan-400 font-bold text-xs outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">تاريخ أول قسط</label>
+            <input type="date" id="instStartDate" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500">
+          </div>
+        </div>
 
-    function sendTxnWhatsApp(id) {
-      const t = getTransactions().find(x => x.id === id);
-      if (!t) return;
-      let msg = `*معرض أولاد العبد للأجهزة الكهربائية*\n`;
-      msg += `📅 التاريخ: ${t.date}\n`;
-      msg += `👤 العميل: ${t.party} (${t.saleType})\n------------------\n`;
-      t.items.forEach((i, idx) => {
-        msg += `${idx + 1}. ${i.name}: ${i.qty} × ${i.price.toLocaleString()} = ${i.total.toLocaleString()} ج.م\n`;
-      });
-      msg += `------------------\n`;
-      msg += `💰 الإجمالي: ${t.total.toLocaleString()} ج.م\n`;
-      msg += `✅ المدفوع: ${t.paid.toLocaleString()} ج.م\n`;
-      msg += `⚠️ المتبقي: ${t.remaining.toLocaleString()} ج.م`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-    }
+        <div class="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-3 gap-2 text-center text-xs">
+          <div>
+            <span class="text-slate-500 dark:text-slate-400 block text-[10px]">مبلغ الفائدة المضاف:</span>
+            <b id="instCalculatedInterestVal" class="text-amber-600 dark:text-amber-400 text-sm font-black">0 ج.م</b>
+          </div>
+          <div>
+            <span class="text-slate-500 dark:text-slate-400 block text-[10px]">إجمالي العقد بالفوائد:</span>
+            <b id="instCalculatedTotal" class="text-slate-900 dark:text-white text-sm font-black">0 ج.م</b>
+          </div>
+          <div>
+            <span class="text-slate-500 dark:text-slate-400 block text-[10px]">القسط الشهري:</span>
+            <b id="instCalculatedMonthly" class="text-blue-600 dark:text-cyan-400 text-sm font-black">0 ج / شهر</b>
+          </div>
+        </div>
+      </div>
 
-    function deleteTxn(id) {
-      if (!confirm('حذف هذه الحركة؟')) return;
-      saveTransactions(getTransactions().filter(t => t.id !== id));
-      refreshAll();
-    }
+      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="handleSaveSaleInvoice()" class="flex-1 py-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:brightness-110 text-white rounded-2xl text-xs font-black shadow-xl shadow-blue-600/30 transition">
+          حفظ الفاتورة
+        </button>
+        <button type="button" onclick="closeModal('newSaleModal')" class="px-5 py-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold transition">
+          إلغاء
+        </button>
+      </div>
+    </div>
+  </div>
 
-    function resetToOriginalExcel() {
-      if (!confirm('هل تريد استعادة أرصدة شيت الإكسيل الأصلية بالكامل؟')) return;
-      localStorage.setItem(KEY_INV, JSON.stringify(INITIAL_EXCEL_INVENTORY));
-      localStorage.setItem(KEY_BAQI, JSON.stringify(INITIAL_EXCEL_BAQI));
-      refreshAll();
-      Swal.fire({ icon: 'success', title: 'تمت استعادة بيانات الإكسيل الأصلية!', timer: 1300, showConfirmButton: false });
-    }
+  <!-- Modal 2: إضافة مورد جديد -->
+  <div id="addNewSupplierProfileModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-600/20 text-purple-600 dark:text-purple-400 flex items-center justify-center text-sm"><i class="fa-solid fa-truck-ramp-box"></i></span>
+          إضافة حساب مورد جديد
+        </h3>
+        <button onclick="closeModal('addNewSupplierProfileModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">اسم المورد أو الشركة *</label>
+          <input type="text" id="newSupNameInput" placeholder="مثال: شركة العربي جروب" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-purple-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">رقم الهاتف *</label>
+          <input type="tel" id="newSupPhoneInput" placeholder="010xxxxxxxx" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-purple-500 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">العنوان أو مكان المخزن</label>
+          <input type="text" id="newSupAddressInput" placeholder="مثال: مخازن بنها" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-purple-500 transition">
+        </div>
+      </div>
+      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="handleCreateSupplierProfile()" class="flex-1 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-purple-600/30">حفظ المورد</button>
+        <button onclick="closeModal('addNewSupplierProfileModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
 
-    function downloadBackupJSON() {
-      const data = { inventory: getInventory(), transactions: getTransactions(), baqi: getBaqi() };
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `نسخة_مخزن_العبد_${todayStr}.json`;
-      a.click();
-    }
+  <!-- Modal 3: تنزيل فاتورة توريد من مورد -->
+  <div id="addSupplierShipmentModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-2xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+            <i class="fa-solid fa-boxes-packing text-purple-600 dark:text-purple-400"></i> تنزيل فاتورة توريد جديدة
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">المورد: <b class="text-purple-600 dark:text-purple-300" id="shipmentSupplierName">--</b></p>
+        </div>
+        <button onclick="closeModal('addSupplierShipmentModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
 
-    function restoreBackupJSON(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      const r = new FileReader();
-      r.onload = e => {
-        try {
-          const d = JSON.parse(e.target.result);
-          if (d.inventory) saveInventory(d.inventory);
-          if (d.transactions) saveTransactions(d.transactions);
-          if (d.baqi) saveBaqi(d.baqi);
-          refreshAll();
-          Swal.fire({ icon: 'success', title: 'تم استرجاع النسخة بنجاح!', timer: 1300, showConfirmButton: false });
-        } catch (err) { alert('ملف غير صالح'); }
-      };
-      r.readAsText(file);
-    }
+      <div class="bg-slate-50 dark:bg-[#080d19] p-4 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">اسم الصنف والموديل *</label>
+            <input type="text" id="shipItemNameInput" placeholder="مثال: غسالة إل جي 9 كيلو" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-purple-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">الباركود (اختياري)</label>
+            <div class="flex gap-2">
+              <input type="text" id="shipItemBarcodeInput" placeholder="الباركود المطبوع" class="flex-1 bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-purple-500">
+              <button type="button" onclick="openBarcodeScanner('shipItemBarcodeInput')" class="px-3 py-2 bg-slate-200 dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 rounded-2xl border border-slate-300 dark:border-slate-700 text-xs">📷</button>
+            </div>
+          </div>
+        </div>
 
-    function exportFullExcel() {
-      const invRows = getInventory().map((i, idx) => ({
-        "م": idx + 1,
-        "اسم الصنف": i.n,
-        "الرصيد الحالي": i.s,
-        "تكلفة القطعة": i.c,
-        "سعر البيع": i.p,
-        "إجمالي قيمة المخزون": Math.max(0, i.s) * (i.c || 0)
-      }));
-      const baqiRows = getBaqi().map(b => ({
-        "اسم العميل": b.name,
-        "الهاتف": b.phone,
-        "المنتج": b.product,
-        "المبلغ": b.total,
-        "المدفوع": b.paid,
-        "المتبقي": b.rem
-      }));
-      const txnRows = getTransactions().map(t => ({
-        "التاريخ": t.date,
-        "النوع": t.type === 'sale' ? `مبيعات (${t.saleType})` : 'وارد مخزن',
-        "العميل / المورد": t.party,
-        "الأصناف": t.items.map(i => `${i.name} (${i.qty}×${i.price})`).join(' | '),
-        "الإجمالي": t.total,
-        "المدفوع": t.paid,
-        "المتبقي": t.remaining
-      }));
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">الكمية الموردة *</label>
+            <input type="number" id="shipItemQtyInput" value="1" min="1" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs text-center font-bold">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">سعر شراء القطعة (ج.م) *</label>
+            <input type="number" id="shipItemPriceInput" placeholder="0" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs font-bold">
+          </div>
+        </div>
 
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), "جرد المخزن");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(baqiRows), "باقي الحساب");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txnRows), "سجل الحركات");
-      XLSX.writeFile(wb, `معرض_اولاد_العبد_${todayStr}.xlsx`);
-    }
-  </script>
+        <button type="button" onclick="addItemToSupplierCart()" class="w-full py-2.5 bg-purple-600/20 hover:bg-purple-600 text-purple-700 dark:text-purple-300 hover:text-white border border-purple-500/30 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-plus"></i> إضافة الصنف للفاتورة
+        </button>
+      </div>
+
+      <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-[#080d19]/60 custom-scrollbar">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="p-2.5">الصنف</th>
+              <th class="p-2.5">الباركود</th>
+              <th class="p-2.5 text-center">الكمية</th>
+              <th class="p-2.5">سعر الشراء</th>
+              <th class="p-2.5">الإجمالي</th>
+              <th class="p-2.5 text-center">حذف</th>
+            </tr>
+          </thead>
+          <tbody id="supplierCartTbody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-300"></tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-between items-center p-3 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+        <span class="text-slate-700 dark:text-slate-300 font-bold">إجمالي الفاتورة:</span>
+        <b id="supplierCartGrandTotal" class="text-sm font-black text-slate-900 dark:text-white">0 ج.م</b>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">تاريخ التوريد</label>
+          <input type="date" id="supplierCartDateInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+        </div>
+        <div>
+          <label class="block text-xs text-emerald-600 dark:text-emerald-400 mb-1">المدفوع كاش للمورد (ج.م)</label>
+          <input type="number" id="supplierCartPaidInput" value="0" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-emerald-600 dark:text-emerald-300 font-bold text-xs">
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="handleSaveMultiItemSupplierInvoice()" class="flex-1 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-purple-600/30">
+          اعتماد الفاتورة وتنزيلها بالمخزن
+        </button>
+        <button onclick="closeModal('addSupplierShipmentModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: ملف العميل المتكامل -->
+  <div id="customerProfileModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-3xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="cpModalClientCode" class="text-xs px-3 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-cyan-400 border border-blue-200 dark:border-blue-500/30 font-bold font-mono">كود: #1</span>
+            <h3 id="cpModalCustomerName" class="text-base font-black text-slate-900 dark:text-white">--</h3>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">هاتف: <a id="cpModalCustomerPhoneLink" href="#" class="text-blue-600 dark:text-blue-400 underline">--</a> | الرقم القومي: <span id="cpModalNationalId" class="text-slate-700 dark:text-slate-300 font-mono">--</span></p>
+          <p id="cpModalGuarantorDetails" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal('customerProfileModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
+        <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800">
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold">إجمالي مشترياته</span>
+          <b id="cpModalGrandTotal" class="text-sm font-black text-slate-900 dark:text-white mt-0.5 block">0 ج.م</b>
+        </div>
+        <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-emerald-200 dark:border-emerald-500/20">
+          <span class="text-[10px] text-emerald-600 dark:text-emerald-400 block font-semibold">المسدد منه</span>
+          <b id="cpModalGrandPaid" class="text-sm font-black text-emerald-600 dark:text-emerald-300 mt-0.5 block">0 ج.م</b>
+        </div>
+        <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-rose-200 dark:border-rose-500/20">
+          <span class="text-[10px] text-rose-600 dark:text-rose-400 block font-semibold">المتبقي المطلوب</span>
+          <b id="cpModalGrandRemaining" class="text-sm font-black text-rose-600 dark:text-rose-300 mt-0.5 block">0 ج.م</b>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+        <span class="text-xs font-bold text-slate-700 dark:text-slate-300">فواتير وعقود العميل:</span>
+        <button onclick="openNewSaleForThisCustomer()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-plus"></i> فاتورة جديدة لهذا العميل
+        </button>
+      </div>
+      <div id="cpModalInvoicesTabs" class="flex gap-2 overflow-x-auto pb-1 custom-scrollbar"></div>
+      <div id="cpModalSelectedInvoiceContainer" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal 5: تحصيل قسط -->
+  <div id="collectInstallmentModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+            <i class="fa-solid fa-hand-holding-dollar text-emerald-600 dark:text-emerald-400"></i> تحصيل دفعة قسط
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="colModalCustomerName">--</p>
+        </div>
+        <button onclick="closeModal('collectInstallmentModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="bg-slate-50 dark:bg-[#080d19] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+        <p class="text-slate-700 dark:text-slate-300 font-semibold" id="colModalInstallmentDesc">--</p>
+        <div class="flex justify-between text-slate-500 dark:text-slate-400 pt-1">
+          <span>قيمة القسط: <b class="text-slate-900 dark:text-white" id="colModalFullAmount">0 ج</b></span>
+          <span>المتبقي المطلوب: <b class="text-amber-600 dark:text-amber-400" id="colModalRequiredAmount">0 ج</b></span>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1">المبلغ المسدد الآن بالدرج (ج.م) *</label>
+        <input type="number" id="colModalPaidInput" oninput="updateCollectModalPreview()" class="w-full bg-slate-50 dark:bg-[#080d19] border border-emerald-400 dark:border-emerald-500/40 rounded-2xl p-3 text-slate-900 dark:text-white text-base font-black text-center outline-none focus:border-emerald-500">
+      </div>
+
+      <div id="colModalActionChoiceBox" class="p-3 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs hidden">
+        <span class="text-amber-600 dark:text-amber-300 font-bold block">خيارات العجز في حالة السداد الجزئي:</span>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="partialActionType" value="keep_open" checked onchange="updateCollectModalPreview()" class="accent-blue-500">
+          <span class="text-slate-700 dark:text-slate-300">إبقاء القسط مفتوحاً لحين سداد الباقي</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="partialActionType" value="rollover" onchange="updateCollectModalPreview()" class="accent-blue-500">
+          <span class="text-slate-700 dark:text-slate-300">ترحيل باقي المبلغ تلقائياً على القسط القادم</span>
+        </label>
+      </div>
+
+      <p id="colModalPreviewText" class="text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-200 dark:border-slate-800/80 leading-relaxed"></p>
+
+      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="confirmCollectInstallment()" class="flex-1 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-emerald-600/30">تأكيد استلام المبلغ</button>
+        <button onclick="closeModal('collectInstallmentModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: قوالب رسائل الواتساب -->
+  <div id="chooseWhatsAppTemplateModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+            <i class="fa-brands fa-whatsapp text-emerald-500 dark:text-emerald-400 text-base"></i> إرسال تذكير عبر واتساب
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="waModalCustomerName">--</p>
+        </div>
+        <button onclick="closeModal('chooseWhatsAppTemplateModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-2.5">
+        <button onclick="executeSendWhatsAppTemplate('friendly')" class="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-900 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 text-right transition group">
+          <b class="text-xs text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-300 block">رسالة تذكير ودية 🌸</b>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 block mt-1">تذكير لطيف بموعد القسط وموقف الحساب.</span>
+        </button>
+        <button onclick="executeSendWhatsAppTemplate('formal')" class="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-amber-50 dark:bg-slate-900 dark:hover:bg-amber-950/40 border border-slate-200 dark:border-slate-800 hover:border-amber-500/50 text-right transition group">
+          <b class="text-xs text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-300 block">إشعار رسمي بالاستحقاق ⚠️</b>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 block mt-1">مطالبة رسمية بالسداد مع بيان تفصيلي بالأقساط.</span>
+        </button>
+        <button onclick="executeSendWhatsAppTemplate('urgent')" class="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-50 dark:bg-slate-900 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-800 hover:border-rose-500/50 text-right transition group">
+          <b class="text-xs text-slate-900 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-300 block">إنذار نهائي شديد اللهجة 🛑</b>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 block mt-1">إنذار قبل اتخاذ الإجراءات القانونية تجاه العميل والضامن.</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 7: ماسح الباركود بالكاميرا -->
+  <div id="barcodeScannerModal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-sm rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-2">
+        <h3 class="font-bold text-slate-900 dark:text-white text-xs flex items-center gap-2">
+          <i class="fa-solid fa-camera text-blue-600 dark:text-cyan-400"></i> ماسح الكاميرا وقارئ الباركود
+        </h3>
+        <button onclick="closeBarcodeScanner()" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="barcode-scanner-box" class="overflow-hidden rounded-2xl bg-black border border-slate-200 dark:border-slate-800 min-h-[220px]"></div>
+      <p id="scannerInstructionText" class="text-[11px] text-slate-500 dark:text-slate-400 text-center">وجه الكاميرا نحو الباركود للمسح التلقائي</p>
+      <button onclick="closeBarcodeScanner()" class="w-full py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إغلاق الكاميرا</button>
+    </div>
+  </div>
+
+  <!-- Modal 8: استعلام الجهاز بالباركود -->
+  <div id="deviceInquiryModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-2">
+        <h3 class="font-bold text-slate-900 dark:text-white text-xs flex items-center gap-1.5"><i class="fa-solid fa-circle-info text-blue-600 dark:text-cyan-400"></i> بيانات الجهاز المفحوص</h3>
+        <button onclick="closeModal('deviceInquiryModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="deviceInquiryResultContent"></div>
+      <div class="flex gap-2">
+        <button onclick="proceedToSellInquiredDevice()" class="flex-1 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-blue-600/30">بيع هذا الجهاز فوراً 🛒</button>
+        <button onclick="closeModal('deviceInquiryModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 9: عرض تفاصيل فاتورة بيع فردية -->
+  <div id="viewSingleInvoiceModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+            <i class="fa-solid fa-receipt text-blue-600 dark:text-cyan-400"></i> تفاصيل الفاتورة <span id="vsimInvoiceId" class="text-blue-600 dark:text-cyan-400 font-mono">--</span>
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="vsimClientMeta">--</p>
+        </div>
+        <button onclick="closeModal('viewSingleInvoiceModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-[#080d19]/60 custom-scrollbar">
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="p-2.5 text-center">العدد</th>
+              <th class="p-2.5">الصنف</th>
+              <th class="p-2.5">السيريال</th>
+              <th class="p-2.5">سعر الوحدة</th>
+              <th class="p-2.5">الإجمالي</th>
+            </tr>
+          </thead>
+          <tbody id="vsimItemsTbody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-300"></tbody>
+        </table>
+      </div>
+      <div class="flex justify-between items-center p-3 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+        <span class="text-slate-700 dark:text-slate-300 font-bold">إجمالي الفاتورة:</span>
+        <b id="vsimGrandTotal" class="text-sm font-black text-emerald-600 dark:text-emerald-400">0 ج.م</b>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="printCurrentViewedSaleInvoice()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow">
+          <i class="fa-solid fa-print"></i> طباعة إيصال الفاتورة (80mm)
+        </button>
+        <button onclick="closeModal('viewSingleInvoiceModal')" class="px-5 py-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-2xl text-xs font-bold transition">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 10: تعديل الفاتورة -->
+  <div id="editSaleInvoiceModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-amber-500 dark:text-amber-400"></i> تعديل بيانات الفاتورة <span id="editInvoiceIdLabel" class="text-blue-600 dark:text-cyan-400 font-mono">--</span>
+        </h3>
+        <button onclick="closeModal('editSaleInvoiceModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">اسم العميل *</label>
+            <input type="text" id="editCustomerNameInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">هاتف العميل *</label>
+            <input type="tel" id="editCustomerPhoneInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">اسم الصنف أو الموديل</label>
+          <input type="text" id="editDeviceRawNameInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">العدد</label>
+            <input type="number" id="editQuantityInput" min="1" oninput="calculateEditInvoiceMath()" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs text-center font-bold">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">سعر الوحدة كاش</label>
+            <input type="number" id="editUnitPriceInput" oninput="calculateEditInvoiceMath()" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs font-bold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">السيريال نمبر</label>
+          <input type="text" id="editSerialInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">إجمالي الكاش للأصناف</label>
+          <input type="number" id="editCashTotalInput" readonly class="w-full bg-slate-100 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+        </div>
+
+        <div id="editInstallmentBox" class="space-y-2.5 bg-slate-50 dark:bg-[#080d19] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hidden">
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">المقدم</label>
+              <input type="number" id="editDownPaymentInput" oninput="calculateEditInvoiceMath()" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-xl p-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">نسبة الفائدة %</label>
+              <input type="number" id="editInterestRateInput" oninput="calculateEditInvoiceMath()" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-xl p-1.5 text-blue-600 dark:text-cyan-400 text-xs font-bold">
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">الشهور</label>
+              <input type="number" id="editMonthsInput" oninput="calculateEditInvoiceMath()" class="w-full bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-xl p-1.5 text-slate-900 dark:text-white text-xs text-center font-bold">
+            </div>
+          </div>
+          <div class="flex justify-between items-center text-xs pt-1 border-t border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+            <span>الفائدة: <b class="text-amber-500" id="editCalculatedInterest">0 ج</b></span>
+            <span>الإجمالي: <b class="text-slate-900 dark:text-white" id="editCalculatedTotal">0 ج</b></span>
+            <span>القسط: <b class="text-blue-600 dark:text-cyan-400" id="editCalculatedMonthly">0 ج</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="handleSaveInvoiceEdits()" class="flex-1 py-3 bg-amber-600 hover:bg-amber-500 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-amber-600/30">حفظ التعديلات</button>
+        <button onclick="closeModal('editSaleInvoiceModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 11: إضافة مصروف جديد -->
+  <div id="addExpenseModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-solid fa-money-bill-transfer text-rose-500 dark:text-rose-400"></i> تسجيل مصروف أو نولون جديد
+        </h3>
+        <button onclick="closeModal('addExpenseModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">بند المصروف أو الوصف *</label>
+          <input type="text" id="expenseTitleInput" placeholder="مثال: نولون نقل شاشات، فاتورة كهرباء" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-rose-500 transition">
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">التصنيف</label>
+            <select id="expenseCategorySelect" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+              <option value="نقل وشحن">نقل وشحن ونولون</option>
+              <option value="بوفيه وضيافة">بوفيه ومشروبات</option>
+              <option value="صيانة وهوالك">صيانة وتلفيات</option>
+              <option value="كهرباء ومرافق">كهرباء وفواتير</option>
+              <option value="أخرى">مصاريف أخرى</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-1">المبلغ (ج.م) *</label>
+            <input type="number" id="expenseAmountInput" placeholder="0" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-rose-600 dark:text-rose-400 font-bold text-xs outline-none focus:border-rose-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">التاريخ</label>
+          <input type="date" id="expenseDateInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">ملاحظات إضافية</label>
+          <input type="text" id="expenseNotesInput" placeholder="أي تفاصيل خاصة بالمصروف" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
+        </div>
+      </div>
+      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="handleSaveExpense()" class="flex-1 py-3 bg-gradient-to-r from-rose-600 to-pink-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition shadow-lg shadow-rose-600/30">تسجيل وخصم المصروف</button>
+        <button onclick="closeModal('addExpenseModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 12: كتابة رسالة عروض جماعية للعملاء -->
+  <div id="broadcastPromoModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-brands fa-whatsapp text-emerald-500 text-base"></i> تجهيز رسالة العرض الترويجي
+        </h3>
+        <button onclick="closeModal('broadcastPromoModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">نص العرض الترويجي:</label>
+        <textarea id="promoCustomMessageInput" rows="5" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-emerald-500 leading-relaxed"></textarea>
+      </div>
+      <p class="text-[11px] text-slate-400">سيتم حفظ نص الرسالة واستخدامه في حملات الإرسال الجماعي أو الفردي للعملاء.</p>
+      <div class="flex gap-2">
+        <button onclick="saveAndApplyPromoMessage()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow">حفظ الرسالة</button>
+        <button onclick="closeModal('broadcastPromoModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 13: معالج الإرسال الجماعي للواتساب -->
+  <div id="bulkWhatsAppQueueModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+          <i class="fa-brands fa-whatsapp text-emerald-500 text-base"></i> حملة الإرسال الجماعي للعملاء
+        </h3>
+        <button onclick="closeModal('bulkWhatsAppQueueModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs font-bold">
+          <span class="text-slate-600 dark:text-slate-300">التقدم في القائمة:</span>
+          <span class="text-emerald-600 dark:text-emerald-400" id="bulkWaProgressText">1 من 10</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="bulkWaProgressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">العميل المستهدف الآن:</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">جاهز للإرسال</span>
+        </div>
+        <h4 id="bulkWaCurrentName" class="text-base font-black text-slate-900 dark:text-white">--</h4>
+        <p id="bulkWaCurrentPhone" class="font-mono text-blue-600 dark:text-cyan-400 font-bold">--</p>
+        <div class="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto whitespace-pre-line" id="bulkWaPreviewMsg"></div>
+      </div>
+
+      <div class="flex flex-col gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="sendCurrentAndAdvanceBulkQueue()" id="bulkWaSendNextBtn" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white rounded-2xl text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 transition">
+          <i class="fa-brands fa-whatsapp text-base"></i> إرسال لهذا العميل والانتقال للتالي ⬅️
+        </button>
+        <div class="flex gap-2">
+          <button onclick="skipCurrentInBulkQueue()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition">
+            تخطي هذا العميل ⏭️
+          </button>
+          <button onclick="closeModal('bulkWhatsAppQueueModal')" class="px-4 py-2 bg-rose-500/10 text-rose-500 border border-rose-500/30 rounded-xl text-xs font-bold">
+            إنهاء الحملة
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="excel-engine.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="app.js"></script>
 </body>
-</html>
+  </html>
