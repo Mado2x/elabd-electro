@@ -2157,7 +2157,7 @@ function paySupplierPrompt(supId) {
   showToast('تم تسجيل السداد بنجاح.', 'success');
 }
 
-// =================== المخزن ===================
+// =================== المخزن (تنبيهات النواقص وحقل/زر تحديث 🔒) ===================
 function renderInventoryTable() {
   const inventory = buildDynamicInventory();
   const tbody = document.getElementById('inventoryTableBody');
@@ -2171,24 +2171,34 @@ function renderInventoryTable() {
 
   const visibleRows = search ? filtered : (showAllInventoryRows ? filtered : filtered.slice(0, 50));
 
-  visibleRows.forEach(item => {
+  visibleRows.forEach((item, idx) => {
     const isOut = item.currentQty <= 0;
     const isLow = item.currentQty > 0 && item.currentQty <= 3;
+    const inputId = `invPriceUpdateInput_${idx}_${String(item.itemId || idx).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const encodedName = encodeURIComponent(item.name);
 
     tbody.innerHTML += `
       <tr class="${isOut ? 'bg-rose-500/5' : (isLow ? 'bg-amber-500/5' : '')}">
         <td class="p-2.5 font-bold text-slate-900 dark:text-white">
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span>${item.name}</span>
-            ${isOut ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500 text-[9px] font-black">نفذ ❌</span>` : (isLow ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500 text-[9px] font-black">نواقص ⚠️</span>` : '')}
+            ${isOut ? `<span class="px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-black">نفذ تماماً</span>` : (isLow ? `<span class="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-black">نواقص بالمخزن</span>` : '')}
           </div>
         </td>
         <td class="p-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">${item.barcode}</td>
         <td class="p-2.5 text-xs text-slate-600 dark:text-slate-400">${item.supplierName}</td>
-        <td class="p-2.5 text-center font-black ${isOut ? 'text-rose-500' : (isLow ? 'text-amber-500' : 'text-blue-600 dark:text-cyan-400')}">${item.currentQty} قطع</td>
+        <td class="p-2.5 text-center font-black ${isOut ? 'text-rose-600 dark:text-rose-400' : (isLow ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-cyan-400')}">${item.currentQty} قطع</td>
         <td class="p-2.5 font-bold">${item.buyPrice.toLocaleString()} ج</td>
-        <td class="p-2.5 font-black text-emerald-600 dark:text-emerald-400 text-sm">${item.cashPrice.toLocaleString()} ج</td>
-        <td class="p-2.5 text-center"><button onclick="updateProductSellingPrice('${item.name}', ${item.cashPrice})" class="px-2.5 py-1 bg-slate-200 dark:bg-slate-800 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold transition" title="يتطلب باسورد المدير">تحديث السعر</button></td>
+        <td class="p-2.5">
+          <span class="font-black text-emerald-600 dark:text-emerald-400 text-sm block">${item.cashPrice.toLocaleString()} ج</span>
+          <span class="text-[10px] text-slate-400 font-mono block">تحديث: ${item.cashPrice.toLocaleString()} ج</span>
+        </td>
+        <td class="p-2.5 text-center">
+          <div class="inline-flex items-center justify-center gap-1.5">
+            <input id="${inputId}" type="number" min="1" step="any" value="${item.cashPrice}" placeholder="سعر جديد" class="w-24 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs font-bold text-center focus:outline-none focus:border-blue-500">
+            <button onclick="updateProductSellingPrice('${encodedName}', ${item.cashPrice}, '${inputId}')" class="px-2.5 py-1 bg-slate-200 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-slate-800 dark:text-slate-200 rounded-lg text-xs font-bold transition whitespace-nowrap" title="تحديث السعر (يتطلب باسورد المدير)">تحديث 🔒</button>
+          </div>
+        </td>
       </tr>
     `;
   });
@@ -2198,17 +2208,24 @@ function renderInventoryTable() {
   }
 }
 
-function updateProductSellingPrice(itemName, currentPrice) {
+function updateProductSellingPrice(encodedItemName, currentPrice, inputId = null) {
+  const itemName = decodeURIComponent(encodedItemName || '');
+  const inputEl = inputId ? document.getElementById(inputId) : null;
+  const rawInputVal = inputEl ? parseFloat(inputEl.value) : NaN;
+
   requireOwnerAuth(() => {
-    const newPriceStr = prompt(`تحديد سعر البيع الكاش للصنف: (${itemName})\nالسعر الحالي: ${currentPrice.toLocaleString()} ج.م`);
-    if (!newPriceStr) return;
-    const p = parseFloat(newPriceStr);
+    let p = rawInputVal;
+    if (isNaN(p) || p <= 0) {
+      const newPriceStr = prompt(`تحديد سعر البيع الكاش للصنف: (${itemName})\nالسعر الحالي: ${currentPrice.toLocaleString()} ج.م`, currentPrice);
+      if (!newPriceStr) return;
+      p = parseFloat(newPriceStr);
+    }
     if (isNaN(p) || p <= 0) { alert('سعر غير صحيح.'); return; }
     const prices = getSellingPrices();
     prices[itemName] = p;
     setSellingPrices(prices);
     renderInventoryTable();
-    showToast(`تم تحديث سعر (${itemName}) بنجاح.`, 'success');
+    showToast(`تم تحديث سعر (${itemName}) إلى ${p.toLocaleString()} ج.م بنجاح.`, 'success');
   });
 }
 
