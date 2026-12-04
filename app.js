@@ -1,13 +1,185 @@
 // ==========================================
-// المحرك التشغيلي المتطور (app.js)
-// معرض أولاد العبد للأجهزة الكهربائية
-// يشمل: الطباعة الحرارية، تقفيل الوردية، تنبيه النواقص، وإيصالات واتساب
+// المحرك التشغيلي الشامل لمعرض أولاد العبد
 // ==========================================
 
-// إدارة وضع الرؤية (Light / Dark)
+const STORAGE_KEY_DETAILED_SUPPLIERS = 'elabd_clean_suppliers_v6';
+const STORAGE_KEY_SELLING_PRICES = 'elabd_clean_prices_v6';
+const STORAGE_KEY_SALES = 'elabd_clean_sales_v6';
+const STORAGE_KEY_CONTRACTS = 'elabd_clean_contracts_v6';
+const STORAGE_KEY_EXPENSES = 'elabd_clean_expenses_v6';
+const STORAGE_KEY_CURRENT_TAB = 'elabd_clean_tab_v6';
+const STORAGE_KEY_SHIFTS_ARCHIVE = 'elabd_shifts_archive_v6';
+const STORAGE_KEY_PROMO_TEMPLATE = 'elabd_promo_template_v6';
+
+// مفاتيح الحماية، الخصوصية، والوردية النشطة
+const STORAGE_KEY_OWNER_PASS = 'elabd_owner_password_v6';
+const STORAGE_KEY_CASH_HIDDEN = 'elabd_cash_hidden_v6';
+const STORAGE_KEY_ACTIVE_SHIFT = 'elabd_active_shift_v6';
+
+let currentSupplierShipmentCart = [];
+let currentSaleInvoiceCart = [];
+let selectedSupplierId = null;
+let currentCollectingContractId = null;
+let currentCollectingInstallmentNum = null;
+let currentCollectingFullAmount = 0;
+let currentCollectingRemainingAmount = 0;
+let currentContractForWhatsApp = null;
+let activeCustomerPhoneForProfile = null;
+let activeInvoiceIdInProfile = null;
+let currentEditingInvoiceId = null;
+let currentEditingInvoiceMultiItem = false;
+let currentStrictSelectedDevice = null;
+let currentViewedSaleIdForPrint = null;
+let html5QrCodeScannerInstance = null;
+let currentTargetInputIdForScanner = null;
+let lastInquiredDeviceObject = null;
+let toastTimeoutInstance = null;
+
+// متغيرات حملة الواتساب الجماعية
+let selectedBulkCustomersSet = new Set();
+let bulkWhatsAppQueueList = [];
+let bulkWhatsAppCurrentIndex = 0;
+
+// =================== حماية المدير بالرقم السري ===================
+function getOwnerPassword() {
+  return localStorage.getItem(STORAGE_KEY_OWNER_PASS) || '1234';
+}
+
+function requireOwnerAuth(actionCallback) {
+  const currentPass = getOwnerPassword();
+  if (window.Swal) {
+    Swal.fire({
+      title: 'حماية المدير 🔒',
+      text: 'أدخل الرقم السري للمتابعة (الحذف، التصفير، أو تعديل الأسعار):',
+      input: 'password',
+      inputPlaceholder: '••••',
+      showCancelButton: true,
+      confirmButtonText: 'تأكيد',
+      cancelButtonText: 'إلغاء',
+      confirmButtonColor: '#2563eb',
+      background: document.documentElement.classList.contains('dark') ? '#111726' : '#ffffff',
+      color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b',
+      customClass: { popup: 'rounded-3xl border border-slate-700' }
+    }).then((result) => {
+      if (result.isConfirmed) {
+        if (result.value === currentPass) {
+          if (typeof actionCallback === 'function') actionCallback();
+        } else {
+          showToast('الرقم السري غير صحيح!', 'error');
+        }
+      }
+    });
+  } else {
+    const entered = prompt('أدخل الرقم السري للمدير:');
+    if (entered === currentPass && typeof actionCallback === 'function') actionCallback();
+    else if (entered !== null) alert('الرقم السري غير صحيح!');
+  }
+}
+
+function changeOwnerPasswordModal() {
+  requireOwnerAuth(() => {
+    if (window.Swal) {
+      Swal.fire({
+        title: 'تغيير الرقم السري 🔑',
+        text: 'أدخل الرقم السري الجديد للمدير:',
+        input: 'password',
+        inputPlaceholder: 'الرقم السري الجديد',
+        showCancelButton: true,
+        confirmButtonText: 'حفظ الرقم الجديد',
+        cancelButtonText: 'إلغاء',
+        confirmButtonColor: '#16a34a',
+        background: document.documentElement.classList.contains('dark') ? '#111726' : '#ffffff',
+        color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b',
+        customClass: { popup: 'rounded-3xl border border-slate-700' }
+      }).then((res) => {
+        if (res.isConfirmed && res.value && res.value.trim().length >= 3) {
+          localStorage.setItem(STORAGE_KEY_OWNER_PASS, res.value.trim());
+          showToast('تم تغيير الرقم السري بنجاح ✅', 'success');
+        } else if (res.isConfirmed) {
+          showToast('يجب أن يتكون الرقم السري من 3 أرقام/حروف على الأقل', 'error');
+        }
+      });
+    } else {
+      const newPass = prompt('أدخل الرقم السري الجديد:');
+      if (newPass && newPass.trim().length >= 3) {
+        localStorage.setItem(STORAGE_KEY_OWNER_PASS, newPass.trim());
+        alert('تم تغيير الرقم السري بنجاح.');
+      }
+    }
+  });
+}
+
+// =================== إعادة تهيئة وتصفير جميع البيانات (محمي بالباسورد) ===================
+function resetAllSystemDataProtected() {
+  requireOwnerAuth(() => {
+    const executeWipe = () => {
+      if (typeof exportCurrentDatabaseToExcel === 'function') {
+        exportCurrentDatabaseToExcel(false);
+      }
+
+      const savedPass = localStorage.getItem(STORAGE_KEY_OWNER_PASS);
+      const savedTheme = localStorage.getItem('elabd_theme_mode');
+
+      localStorage.clear();
+
+      if (savedPass) localStorage.setItem(STORAGE_KEY_OWNER_PASS, savedPass);
+      if (savedTheme) localStorage.setItem('elabd_theme_mode', savedTheme);
+
+      showToast('تم تصفير جميع البيانات بنجاح، جاري إعادة التشغيل...', 'success');
+      setTimeout(() => location.reload(), 1200);
+    };
+
+    if (window.Swal) {
+      Swal.fire({
+        title: 'تحذير: تصفير قاعدة البيانات بالكامل! ⚠️',
+        text: 'سيتم حذف جميع الفواتير، الأقساط، المخزن، الموردين، والمصاريف نهائياً (مع تنزيل نسخة Excel احتياطية قبل المسح). هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، صفّر النظام الآن 🗑️',
+        cancelButtonText: 'تراجع',
+        confirmButtonColor: '#dc2626',
+        background: document.documentElement.classList.contains('dark') ? '#111726' : '#ffffff',
+        color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b',
+        customClass: { popup: 'rounded-3xl border border-rose-500/40' }
+      }).then((res) => {
+        if (res.isConfirmed) executeWipe();
+      });
+    } else if (confirm('هل أنت متأكد من تصفير جميع بيانات البرنامج؟')) {
+      executeWipe();
+    }
+  });
+}
+
+// =================== إخفاء وإظهار أرقام الصندوق (زر العين) ===================
+function toggleCashBoxPrivacy() {
+  const isHidden = localStorage.getItem(STORAGE_KEY_CASH_HIDDEN) === 'true';
+  localStorage.setItem(STORAGE_KEY_CASH_HIDDEN, (!isHidden).toString());
+  applyCashBoxPrivacyState();
+}
+
+function applyCashBoxPrivacyState() {
+  const isHidden = localStorage.getItem(STORAGE_KEY_CASH_HIDDEN) === 'true';
+  const elements = document.querySelectorAll('.cash-sensitive-val');
+  const icon = document.getElementById('cashEyeIcon');
+  const text = document.getElementById('cashEyeText');
+
+  elements.forEach(el => {
+    if (isHidden) {
+      el.innerText = '••••••';
+    } else if (el.dataset.realVal) {
+      el.innerText = el.dataset.realVal;
+    }
+  });
+
+  if (icon && text) {
+    icon.className = isHidden ? 'fa-solid fa-eye text-cyan-400' : 'fa-solid fa-eye-slash';
+    text.innerText = isHidden ? 'إظهار' : 'إخفاء';
+  }
+}
+
+// =================== المظهر والإشعارات ===================
 function initThemeMode() {
-  const savedTheme = localStorage.getItem('elabd_theme_mode') || 'dark';
-  applyTheme(savedTheme);
+  applyTheme(localStorage.getItem('elabd_theme_mode') || 'dark');
 }
 
 function toggleThemeMode() {
@@ -27,20 +199,20 @@ function applyTheme(theme) {
     html.classList.add('dark');
     html.classList.remove('light');
     if (statusText) statusText.innerHTML = '<i class="fa-solid fa-moon text-indigo-400"></i> الوضع الليلي';
-    if (switchIcon) switchIcon.innerText = 'تغيير ☀️';
+    if (switchIcon) switchIcon.innerText = '☀️';
     if (mobileBtn) mobileBtn.innerText = '🌙';
   } else {
     html.classList.remove('dark');
     html.classList.add('light');
     if (statusText) statusText.innerHTML = '<i class="fa-solid fa-sun text-amber-500"></i> الوضع النهاري';
-    if (switchIcon) switchIcon.innerText = 'تغيير 🌙';
+    if (switchIcon) switchIcon.innerText = '🌙';
     if (mobileBtn) mobileBtn.innerText = '☀️';
   }
 }
 
-// نظام التنبيهات العصري
 window.alert = function(msg) {
-  const isError = msg.includes('يرجى') || msg.includes('عفواً') || msg.includes('أكبر') || msg.includes('تعذر');
+  msg = String(msg ?? '');
+  const isError = msg.includes('يرجى') || msg.includes('عفواً') || msg.includes('أكبر') || msg.includes('تعذر') || msg.includes('خطأ') || msg.includes('غير صحيح');
   if (window.Swal) {
     Swal.fire({
       title: isError ? 'تنبيه' : 'تمت العملية',
@@ -57,13 +229,11 @@ window.alert = function(msg) {
   }
 };
 
-let toastTimeoutInstance = null;
 function showToast(message, type = 'success', title = '') {
   const box = document.getElementById('toastNotificationBox');
   const iconBox = document.getElementById('toastIconBox');
   const titleEl = document.getElementById('toastTitle');
   const msgEl = document.getElementById('toastMessage');
-
   if (!box) return;
 
   msgEl.innerText = message;
@@ -86,45 +256,29 @@ function showToast(message, type = 'success', title = '') {
   }, 2500);
 }
 
-const STORAGE_KEY_DETAILED_SUPPLIERS = 'elabd_clean_suppliers_v6';
-const STORAGE_KEY_SELLING_PRICES = 'elabd_clean_prices_v6';
-const STORAGE_KEY_SALES = 'elabd_clean_sales_v6';
-const STORAGE_KEY_CONTRACTS = 'elabd_clean_contracts_v6';
-const STORAGE_KEY_EXPENSES = 'elabd_clean_expenses_v6';
-const STORAGE_KEY_CURRENT_TAB = 'elabd_clean_tab_v6';
-
-let currentSupplierShipmentCart = [];
-let currentSaleInvoiceCart = [];
-let selectedSupplierId = null;
-let currentCollectingContractId = null;
-let currentCollectingInstallmentNum = null;
-let currentCollectingFullAmount = 0;
-let currentCollectingRemainingAmount = 0;
-let currentContractForWhatsApp = null;
-let activeCustomerPhoneForProfile = null;
-let activeInvoiceIdInProfile = null;
-let currentEditingInvoiceId = null;
-let currentStrictSelectedDevice = null;
-let currentViewedSaleIdForPrint = null;
-
-let html5QrCodeScannerInstance = null;
-let currentTargetInputIdForScanner = null;
-let lastInquiredDeviceObject = null;
+// =================== قواعد البيانات والمخزن ===================
+function getFormattedDateTimeNow() {
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  let hours = now.getHours();
+  const minutes = now.getMinutes().toString().padStart(2, '0');
+  const ampm = hours >= 12 ? 'م' : 'ص';
+  hours = hours % 12 || 12;
+  return { date: dateStr, time: `${hours}:${minutes} ${ampm}`, full: `${dateStr} (${hours}:${minutes} ${ampm})` };
+}
 
 function getDetailedSuppliers() { try { const d = localStorage.getItem(STORAGE_KEY_DETAILED_SUPPLIERS); if (d) return JSON.parse(d); } catch (e) {} return []; }
-function setDetailedSuppliers(d) { localStorage.setItem(STORAGE_KEY_DETAILED_SUPPLIERS, JSON.stringify(d)); }
-
+function setDetailedSuppliers(d) { localStorage.setItem(STORAGE_KEY_DETAILED_SUPPLIERS, JSON.stringify(d)); invalidateInventoryCache(); }
 function getSellingPrices() { try { const d = localStorage.getItem(STORAGE_KEY_SELLING_PRICES); if (d) return JSON.parse(d); } catch (e) {} return {}; }
-function setSellingPrices(d) { localStorage.setItem(STORAGE_KEY_SELLING_PRICES, JSON.stringify(d)); }
-
+function setSellingPrices(d) { localStorage.setItem(STORAGE_KEY_SELLING_PRICES, JSON.stringify(d)); invalidateInventoryCache(); }
 function getStoredContracts() { try { const d = localStorage.getItem(STORAGE_KEY_CONTRACTS); if (d) return JSON.parse(d); } catch (e) {} return []; }
 function setStoredContracts(d) { localStorage.setItem(STORAGE_KEY_CONTRACTS, JSON.stringify(d)); }
-
 function getStoredSales() { try { const d = localStorage.getItem(STORAGE_KEY_SALES); if (d) return JSON.parse(d); } catch (e) {} return []; }
-function setStoredSales(d) { localStorage.setItem(STORAGE_KEY_SALES, JSON.stringify(d)); }
-
+function setStoredSales(d) { localStorage.setItem(STORAGE_KEY_SALES, JSON.stringify(d)); invalidateInventoryCache(); }
 function getStoredExpenses() { try { const d = localStorage.getItem(STORAGE_KEY_EXPENSES); if (d) return JSON.parse(d); } catch (e) {} return []; }
 function setStoredExpenses(d) { localStorage.setItem(STORAGE_KEY_EXPENSES, JSON.stringify(d)); }
+function getStoredShiftsArchive() { try { const d = localStorage.getItem(STORAGE_KEY_SHIFTS_ARCHIVE); if (d) return JSON.parse(d); } catch (e) {} return []; }
+function setStoredShiftsArchive(d) { localStorage.setItem(STORAGE_KEY_SHIFTS_ARCHIVE, JSON.stringify(d)); }
 
 function calculateAllSuppliersTotalRemaining() {
   const suppliers = getDetailedSuppliers();
@@ -134,11 +288,34 @@ function calculateAllSuppliersTotalRemaining() {
 }
 
 function calculateTotalExpenses() {
-  const expenses = getStoredExpenses();
-  return expenses.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+  return getStoredExpenses().reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+}
+
+let cachedInventoryResult = null;
+let cachedInventoryKey = '';
+let showAllInventoryRows = false;
+
+function invalidateInventoryCache() {
+  cachedInventoryResult = null;
+  cachedInventoryKey = '';
+}
+
+function toggleShowAllInventory() {
+  showAllInventoryRows = !showAllInventoryRows;
+  const btn = document.getElementById('toggleAllInventoryBtn');
+  if (btn) btn.innerText = showAllInventoryRows ? 'عرض أول 50 صنفاً' : 'عرض كل الأصناف';
+  renderInventoryTable();
 }
 
 function buildDynamicInventory() {
+  const rawSup = localStorage.getItem(STORAGE_KEY_DETAILED_SUPPLIERS) || '';
+  const rawSales = localStorage.getItem(STORAGE_KEY_SALES) || '';
+  const rawPrices = localStorage.getItem(STORAGE_KEY_SELLING_PRICES) || '';
+  const currentKey = `${rawSup.length}:${rawSales.length}:${rawPrices.length}:${rawSup.slice(0, 64)}:${rawSales.slice(0, 64)}:${rawPrices.slice(0, 64)}`;
+  if (cachedInventoryResult && cachedInventoryKey === currentKey) {
+    return cachedInventoryResult;
+  }
+
   const suppliers = getDetailedSuppliers();
   const sales = getStoredSales();
   const sellingPrices = getSellingPrices();
@@ -166,27 +343,37 @@ function buildDynamicInventory() {
     });
   });
 
-  sales.forEach(sale => {
-    if (sale.items && Array.isArray(sale.items)) {
-      sale.items.forEach(soldItm => {
-        const itemEntry = Object.values(inventoryMap).find(x => x.itemId === soldItm.itemId || x.name === soldItm.name);
-        if (itemEntry) itemEntry.currentQty = Math.max(0, itemEntry.currentQty - (parseInt(soldItm.qty) || 1));
-      });
-    } else {
-      const qtySold = parseInt(sale.quantity) || 1;
-      const itemEntry = Object.values(inventoryMap).find(x => sale.deviceName && (sale.deviceName.includes(x.name) || x.name === sale.rawDeviceName));
-      if (itemEntry) itemEntry.currentQty = Math.max(0, itemEntry.currentQty - qtySold);
+  const inventoryItems = Object.values(inventoryMap);
+  const normalizeItemName = val => String(val || '').trim().toLowerCase();
+  const findInventoryItem = soldItem => {
+    if (soldItem && soldItem.itemId && inventoryMap[soldItem.itemId]) return inventoryMap[soldItem.itemId];
+    if (soldItem && soldItem.barcode) {
+      const byBarcode = inventoryItems.filter(x => String(x.barcode || '') === String(soldItem.barcode));
+      if (byBarcode.length === 1) return byBarcode[0];
     }
+    const name = normalizeItemName(soldItem && soldItem.name);
+    if (!name) return null;
+    const byExactName = inventoryItems.filter(x => normalizeItemName(x.name) === name);
+    return byExactName.length === 1 ? byExactName[0] : null;
+  };
+
+  sales.forEach(sale => {
+    const saleItems = (Array.isArray(sale.items) && sale.items.length) ? sale.items : parseItemsFromRecord(sale);
+    saleItems.forEach(soldItm => {
+      const itemEntry = findInventoryItem(soldItm);
+      if (itemEntry) itemEntry.currentQty -= Math.max(0, parseInt(soldItm.qty, 10) || 1);
+    });
   });
 
-  return Object.values(inventoryMap);
+  cachedInventoryResult = Object.values(inventoryMap);
+  cachedInventoryKey = currentKey;
+  return cachedInventoryResult;
 }
 
 function parseItemsFromRecord(record) {
   if (record.items && Array.isArray(record.items) && record.items.length > 0) return record.items;
   const str = record.deviceName || '';
-  const parts = str.split('+');
-  return parts.map(part => {
+  return str.split('+').map(part => {
     const clean = part.trim();
     const matchQty = clean.match(/\(عدد\s*(\d+)\)/);
     const qty = matchQty ? parseInt(matchQty[1]) : 1;
@@ -198,23 +385,102 @@ function parseItemsFromRecord(record) {
   });
 }
 
-// التهيئة
+// =================== نظام الورديات المستقلة (تبدأ من الصفر عند كل تفعيل) ===================
+function createFreshShiftObject() {
+  const dt = getFormattedDateTimeNow();
+  const archive = getStoredShiftsArchive();
+  return {
+    id: 'SHIFT-' + (archive.length + 1) + '-' + Date.now().toString().slice(-3),
+    status: 'open',
+    openedAt: dt.full,
+    date: dt.date,
+    directSalesCash: 0,
+    installmentsCash: 0,
+    expensesDeducted: 0,
+    supplierPayments: 0,
+    logs: []
+  };
+}
+
+function getActiveShift() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY_ACTIVE_SHIFT);
+    return d ? JSON.parse(d) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function updateShiftButtonUI() {
+  const activeShift = getActiveShift();
+  const btn = document.getElementById('shiftToggleStatusBtn');
+  if (!btn) return;
+  if (activeShift && activeShift.status === 'open') {
+    const netNow = (activeShift.directSalesCash || 0) + (activeShift.installmentsCash || 0) - (activeShift.expensesDeducted || 0);
+    btn.className = "w-full py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition shadow";
+    btn.innerHTML = `<i class="fa-solid fa-lock"></i> إغلاق الوردية النشطة (${netNow.toLocaleString()} ج)`;
+  } else {
+    btn.className = "w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition shadow";
+    btn.innerHTML = `<i class="fa-solid fa-play"></i> تفعيل وردية جديدة (0 ج)`;
+  }
+}
+
+function toggleShiftActivationState() {
+  const activeShift = getActiveShift();
+  if (!activeShift || activeShift.status !== 'open') {
+    const newShift = createFreshShiftObject();
+    localStorage.setItem(STORAGE_KEY_ACTIVE_SHIFT, JSON.stringify(newShift));
+    updateShiftButtonUI();
+    showToast(`تم تفعيل وردية جديدة (${newShift.id}) برصيد ابتدائي 0 ج.م ✅`, 'success');
+  } else {
+    openDailyShiftModal();
+  }
+}
+
+function logActionToActiveShift(categoryKey, actionLabel, description, amount = 0) {
+  let activeShift = getActiveShift();
+  if (!activeShift || activeShift.status !== 'open') {
+    activeShift = createFreshShiftObject();
+  }
+
+  const val = parseFloat(amount) || 0;
+  if (categoryKey === 'sale') activeShift.directSalesCash = (activeShift.directSalesCash || 0) + val;
+  if (categoryKey === 'installment') activeShift.installmentsCash = (activeShift.installmentsCash || 0) + val;
+  if (categoryKey === 'expense') activeShift.expensesDeducted = (activeShift.expensesDeducted || 0) + val;
+  if (categoryKey === 'supplier') activeShift.supplierPayments = (activeShift.supplierPayments || 0) + val;
+
+  const dt = getFormattedDateTimeNow();
+  activeShift.logs.push({
+    time: dt.time,
+    type: actionLabel,
+    desc: description,
+    amount: val
+  });
+
+  localStorage.setItem(STORAGE_KEY_ACTIVE_SHIFT, JSON.stringify(activeShift));
+  updateShiftButtonUI();
+}
+
+// =================== بدء التشغيل والتنقل ===================
 window.addEventListener('DOMContentLoaded', () => {
   initThemeMode();
-  const today = new Date().toISOString().split('T')[0];
+  updateShiftButtonUI();
+  const dt = getFormattedDateTimeNow();
   const startDateInput = document.getElementById('instStartDate');
-  if (startDateInput) startDateInput.value = today;
+  if (startDateInput) startDateInput.value = dt.date;
 
   const expenseDate = document.getElementById('expenseDateInput');
-  if (expenseDate) expenseDate.value = today;
+  if (expenseDate) expenseDate.value = dt.date;
 
-  const currentYearMonth = today.substring(0, 7);
+  const currentYearMonth = dt.date.substring(0, 7);
   const reportMonthInput = document.getElementById('selectedReportMonthInput');
   if (reportMonthInput && !reportMonthInput.value) reportMonthInput.value = currentYearMonth;
 
+  const yearSelect = document.getElementById('annualReportYearSelect');
+  if (yearSelect) yearSelect.value = dt.date.substring(0, 4);
+
   toggleInstallmentFields();
-  const savedTab = localStorage.getItem(STORAGE_KEY_CURRENT_TAB) || 'dashboard';
-  switchView(savedTab);
+  switchView(localStorage.getItem(STORAGE_KEY_CURRENT_TAB) || 'dashboard');
 });
 
 function toggleSidebar() {
@@ -234,7 +500,7 @@ function switchView(viewName) {
   }
   localStorage.setItem(STORAGE_KEY_CURRENT_TAB, viewName);
 
-  ['dashboard', 'reports', 'suppliers', 'installments', 'inventory', 'sales', 'expenses'].forEach(v => {
+  ['dashboard', 'reports', 'suppliers', 'installments', 'inventory', 'sales', 'expenses', 'customers', 'shifts-archive'].forEach(v => {
     const section = document.getElementById(`view-${v}`);
     if (section) section.classList.add('hidden');
     const navBtn = document.getElementById(`nav-${v}`);
@@ -254,155 +520,24 @@ function switchView(viewName) {
   if (viewName === 'inventory') renderInventoryTable();
   if (viewName === 'sales') renderSalesTable();
   if (viewName === 'expenses') renderExpensesTable();
+  if (viewName === 'customers') renderCustomersDirectory();
+  if (viewName === 'shifts-archive') renderShiftsArchive();
 }
 
-function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); if (id === 'newSaleModal') clearSaleModalFields(); } }
-function closeModal(id) { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }
-
-// ==========================================
-// ميزة 1: تقفيل الوردية اليومية (Z-Report)
-// ==========================================
-function openDailyShiftModal() {
-  const today = new Date().toISOString().split('T')[0];
-  const sales = getStoredSales();
-  const contracts = getStoredContracts();
-  const expenses = getStoredExpenses();
-
-  let todaySalesCash = 0;
-  sales.forEach(s => {
-    if (s.date === today) todaySalesCash += (parseFloat(s.paidImmediately) || 0);
-  });
-
-  let todayInstCash = 0;
-  contracts.forEach(cnt => {
-    (cnt.installments || []).forEach(inst => {
-      if (inst.paidDate === today && inst.paidActual > 0) todayInstCash += parseFloat(inst.paidActual);
-    });
-  });
-
-  let todayExpenses = 0;
-  expenses.forEach(e => {
-    if (e.date === today) todayExpenses += (parseFloat(e.amount) || 0);
-  });
-
-  const netDrawerCash = (todaySalesCash + todayInstCash) - todayExpenses;
-
-  const sSales = document.getElementById('shiftTodaySalesCash');
-  if (sSales) sSales.innerText = `${todaySalesCash.toLocaleString()} ج.م`;
-
-  const sInst = document.getElementById('shiftTodayInstCash');
-  if (sInst) sInst.innerText = `${todayInstCash.toLocaleString()} ج.م`;
-
-  const sExp = document.getElementById('shiftTodayExpenses');
-  if (sExp) sExp.innerText = `${todayExpenses.toLocaleString()} ج.م`;
-
-  const sNet = document.getElementById('shiftNetDrawerCash');
-  if (sNet) sNet.innerText = `${netDrawerCash.toLocaleString()} ج.م`;
-
-  openModal('dailyShiftModal');
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.classList.remove('hidden');
+    if (id === 'newSaleModal') clearSaleModalFields();
+  }
 }
 
-// ==========================================
-// ميزة 2: طباعة الإيصالات الحرارية (80mm)
-// ==========================================
-function windowPrintReceiptHTML(contentHtml) {
-  const printArea = document.getElementById('printableReceiptArea');
-  if (!printArea) return;
-  printArea.innerHTML = contentHtml;
-  printArea.classList.remove('hidden');
-  window.print();
-  setTimeout(() => {
-    printArea.classList.add('hidden');
-    printArea.innerHTML = '';
-  }, 1000);
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('hidden');
 }
 
-function printCurrentViewedSaleInvoice() {
-  if (!currentViewedSaleIdForPrint) return;
-  const sales = getStoredSales();
-  const sale = sales.find(s => s.id === currentViewedSaleIdForPrint);
-  if (!sale) return;
-
-  const items = parseItemsFromRecord(sale);
-  const rows = items.map(it => `
-    <tr>
-      <td style="border-bottom: 1px dashed #ccc; padding: 4px 0;">${it.name}<br><small>SN: ${it.serial || '--'}</small></td>
-      <td style="border-bottom: 1px dashed #ccc; padding: 4px 0; text-align: center;">${it.qty}</td>
-      <td style="border-bottom: 1px dashed #ccc; padding: 4px 0; text-align: left;">${it.total.toLocaleString()} ج</td>
-    </tr>
-  `).join('');
-
-  const html = `
-    <div style="text-align: center; font-size: 13px; line-height: 1.5; direction: rtl;">
-      <h2 style="margin: 0; font-size: 16px; font-weight: bold;">معرض أولاد العبد</h2>
-      <p style="margin: 2px 0; font-size: 11px;">للأجهزة الكهربائية والمنزلية</p>
-      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
-      <div style="text-align: right; font-size: 11px;">
-        <p style="margin: 2px 0;"><b>رقم الفاتورة:</b> #${sale.id}</p>
-        <p style="margin: 2px 0;"><b>التاريخ:</b> ${sale.date}</p>
-        <p style="margin: 2px 0;"><b>العميل:</b> ${sale.customerName}</p>
-        <p style="margin: 2px 0;"><b>الهاتف:</b> ${sale.customerPhone}</p>
-        <p style="margin: 2px 0;"><b>نظام البيع:</b> ${sale.type}</p>
-      </div>
-      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
-      <table style="width: 100%; font-size: 11px; text-align: right; border-collapse: collapse;">
-        <thead>
-          <tr style="border-bottom: 1px solid #000;">
-            <th>الصنف</th>
-            <th style="text-align: center;">العدد</th>
-            <th style="text-align: left;">الإجمالي</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows}
-        </tbody>
-      </table>
-      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
-      <div style="text-align: left; font-size: 13px; font-weight: bold;">
-        <p style="margin: 3px 0;">الإجمالي: ${sale.totalPrice.toLocaleString()} ج.م</p>
-        <p style="margin: 3px 0; color: #16a34a;">المدفوع: ${sale.paidImmediately.toLocaleString()} ج.م</p>
-      </div>
-      <div style="border-bottom: 1px dashed #666; margin: 10px 0;"></div>
-      <p style="font-size: 10px; margin: 4px 0;">شكراً لتعاملكم مع معرض أولاد العبد 🌸</p>
-      <p style="font-size: 9px; color: #666;">خدمة العملاء: ${sale.customerPhone}</p>
-    </div>
-  `;
-
-  windowPrintReceiptHTML(html);
-}
-
-function printInstallmentReceipt(contract, instNum, paidAmount, remainingOnContract) {
-  const html = `
-    <div style="text-align: center; font-size: 13px; line-height: 1.5; direction: rtl;">
-      <h2 style="margin: 0; font-size: 16px; font-weight: bold;">معرض أولاد العبد</h2>
-      <p style="margin: 2px 0; font-size: 11px;">إيصال استلام وسداد قسط رسمي 🧾</p>
-      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
-      <div style="text-align: right; font-size: 11px;">
-        <p style="margin: 2px 0;"><b>كود العميل:</b> #${contract.clientCode || 1}</p>
-        <p style="margin: 2px 0;"><b>اسم العميل:</b> ${contract.customerName}</p>
-        <p style="margin: 2px 0;"><b>التاريخ:</b> ${new Date().toISOString().split('T')[0]}</p>
-        <p style="margin: 2px 0;"><b>الأجهزة:</b> ${contract.deviceName}</p>
-      </div>
-      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
-      <div style="padding: 6px 0; font-size: 14px; font-weight: bold;">
-        <p style="margin: 3px 0;">المبلغ المستلم: <span style="font-size: 16px;">${paidAmount.toLocaleString()} ج.م</span></p>
-        <p style="margin: 3px 0; font-size: 11px; font-weight: normal;">(سداد القسط رقم #${instNum})</p>
-      </div>
-      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
-      <div style="text-align: right; font-size: 11px;">
-        <p style="margin: 2px 0;"><b>إجمالي المتبقي بالكامل طرفكم:</b> <span style="color: #dc2626; font-weight: bold;">${remainingOnContract.toLocaleString()} ج.م</span></p>
-      </div>
-      <div style="border-bottom: 1px dashed #666; margin: 10px 0;"></div>
-      <p style="font-size: 10px; margin: 4px 0;">توقيع المستلم (الخزينة): ....................</p>
-      <p style="font-size: 9px; color: #666;">معرض أولاد العبد يرحب بكم دائماً</p>
-    </div>
-  `;
-  windowPrintReceiptHTML(html);
-}
-
-// ==========================================
-// الريندر والوظائف الأساسية
-// ==========================================
+// =================== الرئيسية والتقارير ===================
 function renderDashboard() {
   const sales = getStoredSales();
   const contracts = getStoredContracts();
@@ -410,7 +545,6 @@ function renderDashboard() {
   const monthInput = document.getElementById('selectedReportMonthInput');
   const selectedMonthVal = (monthInput && monthInput.value) ? monthInput.value : new Date().toISOString().substring(0, 7);
 
-  let totalSalesVal = 0;
   let cashCollectedVal = 0;
   let installmentsRemainingVal = 0;
   let grossProfitVal = 0;
@@ -418,7 +552,6 @@ function renderDashboard() {
   let filteredMonthPiecesCount = 0;
 
   sales.forEach(s => {
-    totalSalesVal += (parseFloat(s.totalPrice) || 0);
     cashCollectedVal += (parseFloat(s.paidImmediately) || 0);
     const qtySold = parseInt(s.quantity) || 1;
     const invItem = inventory.find(d => s.deviceName && (s.deviceName.includes(d.name) || d.name === s.rawDeviceName));
@@ -447,27 +580,26 @@ function renderDashboard() {
   const suppliersDebtTotal = calculateAllSuppliersTotalRemaining();
   const netCashFlowVal = cashCollectedVal - (totalPaidToSuppliers + totalExpensesVal);
 
-  const elTotalSales = document.getElementById('dashTotalSalesVal');
-  if (elTotalSales) {
-    elTotalSales.innerText = `${netCashFlowVal.toLocaleString()} ج.م`;
-    elTotalSales.className = netCashFlowVal >= 0 ? "text-3xl md:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight" : "text-3xl md:text-4xl font-black text-rose-600 dark:text-rose-400 tracking-tight";
-  }
+  const setSensitiveVal = (id, textVal, classNameStr = null) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.dataset.realVal = textVal;
+    el.innerText = textVal;
+    if (classNameStr) el.className = classNameStr;
+  };
 
-  const elCash = document.getElementById('dashCashCollectedVal');
-  if (elCash) elCash.innerText = `${cashCollectedVal.toLocaleString()} ج.م`;
+  setSensitiveVal(
+    'dashTotalSalesVal',
+    `${netCashFlowVal.toLocaleString()} ج.م`,
+    netCashFlowVal >= 0 ? "text-3xl md:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight cash-sensitive-val" : "text-3xl md:text-4xl font-black text-rose-600 dark:text-rose-400 tracking-tight cash-sensitive-val"
+  );
+  setSensitiveVal('dashCashCollectedVal', `${cashCollectedVal.toLocaleString()} ج.م`);
+  setSensitiveVal('dashInstallmentsRemainingVal', `${installmentsRemainingVal.toLocaleString()} ج.م`);
+  setSensitiveVal('dashSuppliersDebtsVal', `${suppliersDebtTotal.toLocaleString()} ج.م`);
+  setSensitiveVal('dashTotalExpensesVal', `${totalExpensesVal.toLocaleString()} ج.م`);
+  setSensitiveVal('dashNetProfitVal', `${netProfitVal.toLocaleString()} ج.م`);
 
-  const elInstRem = document.getElementById('dashInstallmentsRemainingVal');
-  if (elInstRem) elInstRem.innerText = `${installmentsRemainingVal.toLocaleString()} ج.م`;
-
-  const elSupDebts = document.getElementById('dashSuppliersDebtsVal');
-  if (elSupDebts) elSupDebts.innerText = `${suppliersDebtTotal.toLocaleString()} ج.م`;
-
-  const elExpenses = document.getElementById('dashTotalExpensesVal');
-  if (elExpenses) elExpenses.innerText = `${totalExpensesVal.toLocaleString()} ج.م`;
-
-  const elNetProfit = document.getElementById('dashNetProfitVal');
-  if (elNetProfit) elNetProfit.innerText = `${netProfitVal.toLocaleString()} ج.م`;
-
+  applyCashBoxPrivacyState();
   renderTopSellingProductsReport(salesCountMap, filteredMonthPiecesCount);
 
   const dueTableBody = document.getElementById('dueInstallmentsTableBody');
@@ -477,30 +609,28 @@ function renderDashboard() {
 
   contracts.forEach(cnt => {
     (cnt.installments || []).forEach(inst => {
-      if (inst.status !== 'مدفوع بالكامل') {
-        if (inst.dueDate && inst.dueDate.startsWith(selectedMonthVal)) {
-          dueCount++;
-          const remainingOnInst = inst.amount - (inst.paidActual || 0);
-          dueTableBody.innerHTML += `
-            <tr>
-              <td class="p-2.5 font-bold text-slate-900 dark:text-white">${cnt.customerName}<br><span class="text-[10px] text-slate-500 dark:text-slate-400">${cnt.customerPhone}</span></td>
-              <td class="p-2.5">${cnt.deviceName}</td>
-              <td class="p-2.5 font-bold text-rose-600 dark:text-rose-400">${inst.dueDate}</td>
-              <td class="p-2.5 font-black text-amber-600 dark:text-amber-300">
-                ${remainingOnInst.toLocaleString()} ج.م
-                ${inst.paidActual > 0 ? `<span class="block text-[9px] text-emerald-600 dark:text-emerald-400 font-normal">(سدد منها ${inst.paidActual.toLocaleString()} ج)</span>` : ''}
-              </td>
-              <td class="p-2.5 text-center space-x-1 space-x-reverse">
-                <button onclick="openCollectInstallmentModal('${cnt.id}', ${inst.number})" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow">
-                  تحصيل 💰
-                </button>
-                <button onclick="openChooseWhatsAppModal('${cnt.id}')" class="px-2 py-1 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 rounded-lg text-[10px] font-bold">
-                  <i class="fa-brands fa-whatsapp"></i>
-                </button>
-              </td>
-            </tr>
-          `;
-        }
+      if (inst.status !== 'مدفوع بالكامل' && inst.dueDate && inst.dueDate.startsWith(selectedMonthVal)) {
+        dueCount++;
+        const remainingOnInst = inst.amount - (inst.paidActual || 0);
+        dueTableBody.innerHTML += `
+          <tr>
+            <td class="p-2.5 font-bold text-slate-900 dark:text-white">${cnt.customerName}<br><span class="text-[10px] text-slate-500 dark:text-slate-400">${cnt.customerPhone}</span></td>
+            <td class="p-2.5">${cnt.deviceName}</td>
+            <td class="p-2.5 font-bold text-rose-600 dark:text-rose-400">${inst.dueDate}</td>
+            <td class="p-2.5 font-black text-amber-600 dark:text-amber-300">
+              ${remainingOnInst.toLocaleString()} ج.م
+              ${inst.paidActual > 0 ? `<span class="block text-[9px] text-emerald-600 dark:text-emerald-400 font-normal">(سدد منها ${inst.paidActual.toLocaleString()} ج)</span>` : ''}
+            </td>
+            <td class="p-2.5 text-center space-x-1 space-x-reverse">
+              <button onclick="openCollectInstallmentModal('${cnt.id}', ${inst.number})" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow">
+                تحصيل 💰
+              </button>
+              <button onclick="openChooseWhatsAppModal('${cnt.id}')" class="px-2 py-1 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 rounded-lg text-[10px] font-bold">
+                <i class="fa-brands fa-whatsapp"></i>
+              </button>
+            </td>
+          </tr>
+        `;
       }
     });
   });
@@ -544,552 +674,7 @@ function renderTopSellingProductsReport(salesCountMap, totalPiecesCount) {
   });
 }
 
-// المخزن وتنبيه النواقص
-function renderInventoryTable() {
-  const inventory = buildDynamicInventory();
-  const tbody = document.getElementById('inventoryTableBody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-
-  if (inventory.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500">المخزن فارغ حالياً.</td></tr>`;
-    return;
-  }
-
-  inventory.forEach(item => {
-    const isOutOfStock = item.currentQty <= 0;
-    const isLow = item.currentQty > 0 && item.currentQty <= 2;
-
-    let qtyBadge = `<span class="font-black text-emerald-600 dark:text-emerald-400 text-base">${item.currentQty}</span>`;
-    if (isOutOfStock) qtyBadge = `<span class="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-[10px]">نفذ (0) ❌</span>`;
-    else if (isLow) qtyBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold text-[10px]">نواقص (${item.currentQty}) ⚠️</span>`;
-
-    tbody.innerHTML += `
-      <tr>
-        <td class="p-2.5 font-bold text-slate-900 dark:text-white">${item.name}</td>
-        <td class="p-2.5 font-mono text-blue-600 dark:text-cyan-300 text-xs">${item.barcode || '--'}</td>
-        <td class="p-2.5 text-purple-600 dark:text-purple-300 font-semibold">${item.supplierName}</td>
-        <td class="p-2.5 text-center">${qtyBadge}</td>
-        <td class="p-2.5 text-slate-600 dark:text-slate-300">${item.buyPrice.toLocaleString()} ج</td>
-        <td class="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">
-          <input type="number" id="cash_price_input_${item.itemId}" value="${item.cashPrice}" class="w-24 bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg p-1 text-slate-900 dark:text-white text-xs font-bold text-center">
-        </td>
-        <td class="p-2.5 text-center">
-          <button onclick="updateItemSellingPrice('${item.name}', '${item.itemId}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow">تحديث</button>
-        </td>
-      </tr>
-    `;
-  });
-}
-
-function updateItemSellingPrice(itemName, itemId) {
-  const input = document.getElementById(`cash_price_input_${itemId}`);
-  if (!input) return;
-  const newPrice = parseFloat(input.value);
-  if (isNaN(newPrice) || newPrice <= 0) { alert('يرجى إدخال سعر بيع كاش صحيح.'); return; }
-  const sellingPrices = getSellingPrices();
-  sellingPrices[itemName] = newPrice;
-  setSellingPrices(sellingPrices);
-  renderInventoryTable();
-  alert(`تم تحديث سعر البيع الكاش لصنف (${itemName}) إلى ${newPrice.toLocaleString()} ج.م.`);
-}
-
-function exportInventoryToExcel() {
-  const inventory = buildDynamicInventory();
-  const data = inventory.map(i => ({
-    "اسم الجهاز": i.name,
-    "الباركود": i.barcode,
-    "المورد": i.supplierName,
-    "الكمية الحالية": i.currentQty,
-    "سعر الشراء (ج.م)": i.buyPrice,
-    "سعر الكاش (ج.م)": i.cashPrice,
-    "إجمالي قيمة المخزون": i.currentQty * i.buyPrice
-  }));
-  const ws = XLSX.utils.json_to_sheet(data);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "جرد المخزن");
-  XLSX.writeFile(wb, `جرد_مخزن_أولاد_العبد_${new Date().toISOString().split('T')[0]}.xlsx`);
-}
-
-// المبيعات والفواتير
-function viewSingleInvoiceDetails(saleId) {
-  currentViewedSaleIdForPrint = saleId;
-  const sales = getStoredSales();
-  const sale = sales.find(s => s.id === saleId);
-  if (!sale) return;
-
-  const idElem = document.getElementById('vsimInvoiceId');
-  if (idElem) idElem.innerText = `#${sale.id}`;
-
-  const metaElem = document.getElementById('vsimClientMeta');
-  if (metaElem) metaElem.innerText = `العميل: ${sale.customerName} | الهاتف: ${sale.customerPhone} | النوع: ${sale.type}`;
-
-  const grandElem = document.getElementById('vsimGrandTotal');
-  if (grandElem) grandElem.innerText = `${(sale.totalPrice || 0).toLocaleString()} ج.م`;
-
-  const items = parseItemsFromRecord(sale);
-  const tbody = document.getElementById('vsimItemsTbody');
-  if (tbody) {
-    tbody.innerHTML = items.map(it => `
-      <tr>
-        <td class="p-2 text-center font-bold text-blue-600 dark:text-cyan-400">${it.qty}</td>
-        <td class="p-2 font-bold text-slate-900 dark:text-white">${it.name}</td>
-        <td class="p-2 font-mono text-[11px] text-blue-500">${it.serial || sale.serialNumber || '--'}</td>
-        <td class="p-2 text-slate-600 dark:text-slate-300">${(it.unitPrice || 0).toLocaleString()} ج.م</td>
-        <td class="p-2 font-bold text-emerald-600 dark:text-emerald-400">${(it.total || (it.qty * it.unitPrice) || 0).toLocaleString()} ج.م</td>
-      </tr>
-    `).join('');
-  }
-  openModal('viewSingleInvoiceModal');
-}
-
-function renderSalesTable() {
-  const sales = getStoredSales();
-  const tbody = document.getElementById('salesInvoicesTableBody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-  if (sales.length === 0) { tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-500">لا توجد فواتير مبيعات مسجلة بعد.</td></tr>'; return; }
-
-  sales.forEach(s => {
-    tbody.innerHTML += `
-      <tr>
-        <td class="p-2.5 font-bold text-slate-900 dark:text-white cursor-pointer hover:text-blue-500" onclick="viewSingleInvoiceDetails('${s.id}')">#${s.id}</td>
-        <td class="p-2.5 text-slate-500 dark:text-slate-400">${s.date}</td>
-        <td class="p-2.5 font-bold">${s.customerName}<br><span class="text-[10px] text-slate-400 font-normal">${s.customerPhone}</span></td>
-        <td class="p-2.5 cursor-pointer hover:underline" onclick="viewSingleInvoiceDetails('${s.id}')">${s.deviceName}</td>
-        <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.type === 'كاش' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400'}">${s.type}</span></td>
-        <td class="p-2.5 font-bold text-slate-900 dark:text-white">${(parseFloat(s.totalPrice) || 0).toLocaleString()} ج.م</td>
-        <td class="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">${(parseFloat(s.paidImmediately) || 0).toLocaleString()} ج.م</td>
-        <td class="p-2.5 text-center space-x-1 space-x-reverse">
-          <button onclick="viewSingleInvoiceDetails('${s.id}')" class="px-2 py-1 bg-blue-100 dark:bg-blue-600/20 text-blue-700 dark:text-cyan-400 rounded-lg text-xs font-bold">
-            عرض 📄
-          </button>
-          <button onclick="openEditInvoiceModal('${s.id}')" class="px-2 py-1 bg-amber-100 dark:bg-amber-600/20 text-amber-700 dark:text-amber-400 rounded-lg text-xs font-bold">
-            تعديل ✏️
-          </button>
-        </td>
-      </tr>
-    `;
-  });
-}
-
-// السداد والتحصيل + الإيصالات وواتساب السداد
-function confirmCollectInstallment() {
-  if (!currentCollectingContractId || !currentCollectingInstallmentNum) return;
-  const paidInput = document.getElementById('colModalPaidInput');
-  const paidVal = paidInput ? parseFloat(paidInput.value) : 0;
-  if (isNaN(paidVal) || paidVal <= 0) { alert('يرجى كتابة المبلغ المسدد بصورة صحيحة.'); return; }
-
-  const contracts = getStoredContracts();
-  const cnt = contracts.find(c => c.id === currentCollectingContractId);
-  if (!cnt) return;
-
-  const instIndex = cnt.installments.findIndex(i => i.number === currentCollectingInstallmentNum);
-  if (instIndex === -1) return;
-  const inst = cnt.installments[instIndex];
-  const today = new Date().toISOString().split('T')[0];
-  const diff = currentCollectingRemainingAmount - paidVal;
-
-  inst.paidActual = (inst.paidActual || 0) + paidVal;
-
-  if (diff === 0) {
-    inst.status = 'مدفوع بالكامل';
-    inst.paidDate = today;
-  } else if (diff > 0) {
-    const checkedRadio = document.querySelector('input[name="partialActionType"]:checked');
-    const actionType = checkedRadio ? checkedRadio.value : 'keep_open';
-    if (actionType === 'keep_open') {
-      inst.status = 'مدفوع جزئياً';
-      inst.paidDate = today;
-    } else {
-      inst.status = 'مدفوع بالكامل';
-      inst.paidDate = today;
-      const nextInst = cnt.installments[instIndex + 1];
-      if (nextInst) nextInst.amount += diff;
-    }
-  } else {
-    inst.status = 'مدفوع بالكامل';
-    inst.paidDate = today;
-    const nextInst = cnt.installments[instIndex + 1];
-    if (nextInst) nextInst.amount = Math.max(0, nextInst.amount - Math.abs(diff));
-  }
-
-  cnt.paidAmount = (cnt.paidAmount || 0) + paidVal;
-  cnt.remainingAmount = Math.max(0, cnt.totalWithInterest - cnt.paidAmount);
-
-  setStoredContracts(contracts);
-  closeModal('collectInstallmentModal');
-
-  renderDashboard();
-  renderInstallmentsTable();
-
-  // تنبيه بعد السداد مع خيار طباعة أو إرسال الإيصال
-  if (window.Swal) {
-    Swal.fire({
-      title: 'تم تحصيل القسط بنجاح! 💰',
-      html: `تم استلام مبلغ <b>${paidVal.toLocaleString()} ج.م</b> من العميل (${cnt.customerName}).<br>المتبقي عليه: <b>${cnt.remainingAmount.toLocaleString()} ج.م</b>`,
-      icon: 'success',
-      showDenyButton: true,
-      showCancelButton: true,
-      confirmButtonText: 'إرسال إيصال واتساب 📱',
-      denyButtonText: 'طباعة إيصال حراري 🖨️',
-      cancelButtonText: 'تم',
-      confirmButtonColor: '#16a34a',
-      denyButtonColor: '#2563eb'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        sendInstantPaymentWhatsAppReceipt(cnt, currentCollectingInstallmentNum, paidVal);
-      } else if (result.isDenied) {
-        printInstallmentReceipt(cnt, currentCollectingInstallmentNum, paidVal, cnt.remainingAmount);
-      }
-    });
-  } else {
-    showToast(`تم تحصيل ${paidVal.toLocaleString()} ج.م بنجاح`, 'success');
-  }
-}
-
-function sendInstantPaymentWhatsAppReceipt(contract, instNum, paidVal) {
-  const cleanPhone = (contract.customerPhone || '').toString().replace(/[^0-9]/g, '');
-  const msg = 
-`إيصال استلام نقدية وسداد قسط 🧾
-معرض أولاد العبد للأجهزة الكهربائية والمنزلية 🏢
-
-عناية السيد / ${contract.customerName} المحترم (كود: #${contract.clientCode || 1})
-تم بحمد الله استلام وتسوية دفعة:
-━━━━━━━━━━━━━━━━━━━
-💵 المبلغ المسدد: ${paidVal.toLocaleString()} ج.م
-📌 بيان السداد: القسط رقم (#${instNum})
-📦 الأجهزة المشتراة: ${contract.deviceName}
-📅 تاريخ السداد: ${new Date().toISOString().split('T')[0]}
-━━━━━━━━━━━━━━━━━━━
-💰 إجمالي المتبقي لإغلاق حسابك: ${contract.remainingAmount.toLocaleString()} ج.م
-
-شاكرين لحسن تعاونكم والتزامكم بمواعيد السداد 🌸`;
-
-  window.open(`https://wa.me/2${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
-}
-
-// البحث التوقعي المباشر من المخزن
-function handleDeviceSearchInput(term) {
-  const dropdown = document.getElementById('deviceSearchResultsList');
-  if (!dropdown) return;
-  const query = (term || '').trim().toLowerCase();
-  const inventory = buildDynamicInventory();
-
-  const matches = inventory.filter(dev => !query || dev.name.toLowerCase().includes(query) || (dev.barcode && dev.barcode.toLowerCase().includes(query)));
-
-  if (matches.length === 0) {
-    dropdown.innerHTML = `<div class="p-3 text-center text-slate-500 text-xs">لا يوجد صنف مطابق في المخزن.</div>`;
-    dropdown.classList.remove('hidden');
-    return;
-  }
-
-  let html = '';
-  matches.forEach(item => {
-    const isOut = item.currentQty <= 0;
-    html += `
-      <div onclick="applyDeviceFromStock('${item.itemId}')" class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-b border-slate-200 dark:border-slate-800 last:border-0 flex justify-between items-center transition">
-        <div>
-          <b class="text-xs text-slate-900 dark:text-white block">${item.name}</b>
-          <span class="text-[10px] text-slate-500 dark:text-slate-400">المورد: ${item.supplierName}</span>
-        </div>
-        <div class="text-left">
-          <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">${item.cashPrice.toLocaleString()} ج</span>
-          <span class="text-[10px] font-bold ${isOut ? 'text-rose-500' : 'text-blue-600 dark:text-cyan-400'}">${isOut ? 'نفذت الكمية' : 'المتاح: ' + item.currentQty}</span>
-        </div>
-      </div>
-    `;
-  });
-  dropdown.innerHTML = html;
-  dropdown.classList.remove('hidden');
-}
-
-function applyDeviceFromStock(itemId) {
-  const inventory = buildDynamicInventory();
-  const item = inventory.find(i => i.itemId === itemId);
-  if (!item) return;
-  currentStrictSelectedDevice = item;
-
-  const input = document.getElementById('saleDeviceInput');
-  const dropdown = document.getElementById('deviceSearchResultsList');
-  const priceInput = document.getElementById('saleItemPriceInput');
-  const qtyInput = document.getElementById('saleItemQtyInput');
-  const badge = document.getElementById('selectedDeviceBadge');
-
-  if (input) input.value = item.name;
-  if (dropdown) dropdown.classList.add('hidden');
-  if (priceInput) priceInput.value = item.cashPrice;
-  if (qtyInput) { qtyInput.max = item.currentQty; qtyInput.value = 1; }
-  if (badge) badge.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✔ تم اختيار: (${item.name})</span> - الرصيد: <b>${item.currentQty}</b> قطع.`;
-}
-
-document.addEventListener('click', function(e) {
-  const dropdown = document.getElementById('deviceSearchResultsList');
-  const input = document.getElementById('saleDeviceInput');
-  if (dropdown && !dropdown.contains(e.target) && e.target !== input) dropdown.classList.add('hidden');
-});
-
-function addItemToSaleCart() {
-  const input = document.getElementById('saleDeviceInput');
-  const devName = input ? input.value.trim() : '';
-  const inventory = buildDynamicInventory();
-  const matched = inventory.find(i => i.name.toLowerCase() === devName.toLowerCase()) || currentStrictSelectedDevice;
-
-  if (!matched || matched.name !== devName) {
-    alert('عفواً! يرجى اختيار الصنف من قائمة المخزن لضمان خصم الرصيد.');
-    return;
-  }
-
-  const priceInput = document.getElementById('saleItemPriceInput');
-  const unitPrice = priceInput ? (parseFloat(priceInput.value) || 0) : matched.cashPrice;
-  const qtyInput = document.getElementById('saleItemQtyInput');
-  const qty = qtyInput ? (parseInt(qtyInput.value) || 1) : 1;
-
-  if (qty > matched.currentQty) {
-    alert(`الكمية المطلوبة (${qty}) أكبر من رصيد المخزن المتوفر (${matched.currentQty}).`);
-    return;
-  }
-
-  const serialInput = document.getElementById('saleItemSerialInput');
-  const serial = (serialInput && serialInput.value.trim()) ? serialInput.value.trim() : 'SN-AUTO';
-
-  currentSaleInvoiceCart.push({
-    itemId: matched.itemId,
-    name: matched.name,
-    rawName: matched.name,
-    qty,
-    unitPrice,
-    total: qty * unitPrice,
-    serial
-  });
-
-  input.value = '';
-  currentStrictSelectedDevice = null;
-  if (priceInput) priceInput.value = '';
-  if (serialInput) serialInput.value = '';
-  const badge = document.getElementById('selectedDeviceBadge');
-  if (badge) badge.innerHTML = '';
-  renderSaleCartTbody();
-}
-
-function clearSaleModalFields() {
-  currentSaleInvoiceCart = [];
-  currentStrictSelectedDevice = null;
-  ['saleCustomerName', 'saleCustomerPhone', 'saleCustomerNationalId', 'saleGuarantorName', 'saleGuarantorPhone', 'saleGuarantorNationalId', 'saleDeviceInput', 'saleItemPriceInput', 'saleItemSerialInput'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = '';
-  });
-  const badge = document.getElementById('selectedDeviceBadge');
-  if (badge) badge.innerHTML = '';
-  const typeSelect = document.getElementById('saleTypeSelect');
-  if (typeSelect) typeSelect.value = 'cash';
-  toggleInstallmentFields();
-  renderSaleCartTbody();
-}
-
-function renderSaleCartTbody() {
-  const tbody = document.getElementById('saleCartTbody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-  let grandTotal = 0;
-
-  currentSaleInvoiceCart.forEach((item, idx) => {
-    grandTotal += item.total;
-    tbody.innerHTML += `
-      <tr>
-        <td class="p-2 font-bold text-slate-900 dark:text-white">${item.name}</td>
-        <td class="p-2 font-mono text-blue-600 dark:text-cyan-300 text-xs">${item.serial}</td>
-        <td class="p-2 text-center font-bold text-blue-600 dark:text-cyan-400">${item.qty}</td>
-        <td class="p-2 text-slate-600 dark:text-slate-300">${item.unitPrice.toLocaleString()} ج</td>
-        <td class="p-2 font-bold text-slate-900 dark:text-white">${item.total.toLocaleString()} ج</td>
-        <td class="p-2 text-center">
-          <button onclick="removeSaleCartItem(${idx})" class="text-rose-500 hover:text-rose-400"><i class="fa-solid fa-xmark"></i></button>
-        </td>
-      </tr>
-    `;
-  });
-
-  if (currentSaleInvoiceCart.length === 0) tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">السلة فارغة.</td></tr>';
-  const grandDisplay = document.getElementById('saleCartGrandTotalDisplay');
-  if (grandDisplay) grandDisplay.innerText = `${grandTotal.toLocaleString()} ج.م`;
-  calculateInstallmentMath();
-}
-
-function removeSaleCartItem(idx) {
-  currentSaleInvoiceCart.splice(idx, 1);
-  renderSaleCartTbody();
-}
-
-function toggleInstallmentFields() {
-  const typeSelect = document.getElementById('saleTypeSelect');
-  if (!typeSelect) return;
-  const isInstallment = typeSelect.value === 'installment';
-  const installmentBox = document.getElementById('installmentFieldsBox');
-  if (installmentBox) installmentBox.classList.toggle('hidden', !isInstallment);
-  const guarantorBox = document.getElementById('guarantorAndNationalIdBox');
-  if (guarantorBox) guarantorBox.classList.toggle('hidden', !isInstallment);
-  if (isInstallment) calculateInstallmentMath();
-}
-
-function calculateInstallmentMath() {
-  let cashTotal = 0;
-  currentSaleInvoiceCart.forEach(it => cashTotal += it.total);
-  const dpInput = document.getElementById('instDownPayment');
-  const downPayment = dpInput ? (parseFloat(dpInput.value) || 0) : 0;
-  const mInput = document.getElementById('instMonths');
-  const months = mInput ? (parseInt(mInput.value) || 12) : 12;
-  const irInput = document.getElementById('instInterestRate');
-  const interestRate = irInput ? (parseFloat(irInput.value) || 0) : 0;
-
-  const remainingBase = Math.max(0, cashTotal - downPayment);
-  const interestAmount = remainingBase * (interestRate / 100) * (months / 12);
-  const grandTotalContract = downPayment + remainingBase + interestAmount;
-  const monthlyAmount = months > 0 ? Math.round((remainingBase + interestAmount) / months) : 0;
-
-  const totElem = document.getElementById('instCalculatedTotal');
-  if (totElem) totElem.innerText = `${Math.round(grandTotalContract).toLocaleString()} ج.م`;
-  const moElem = document.getElementById('instCalculatedMonthly');
-  if (moElem) moElem.innerText = `${monthlyAmount.toLocaleString()} ج / شهر`;
-
-  return { cashPrice: cashTotal, downPayment, months, interestRate, grandTotalContract: Math.round(grandTotalContract), monthlyAmount, totalRemainingWithInterest: Math.round(remainingBase + interestAmount) };
-}
-
-function handleSaveSaleInvoice() {
-  if (currentSaleInvoiceCart.length === 0) { alert('يرجى إضافة جهاز واحد على الأقل للسلة.'); return; }
-  const nameInput = document.getElementById('saleCustomerName');
-  const phoneInput = document.getElementById('saleCustomerPhone');
-  if (!nameInput || !phoneInput) return;
-  const customerName = nameInput.value.trim();
-  const customerPhone = phoneInput.value.trim();
-  if (!customerName || !customerPhone) { alert('يرجى كتابة اسم العميل ورقم الهاتف.'); return; }
-
-  const natIdInput = document.getElementById('saleCustomerNationalId');
-  const nationalId = (natIdInput && natIdInput.value.trim()) ? natIdInput.value.trim() : '--';
-  const gNameInput = document.getElementById('saleGuarantorName');
-  const guarantorName = (gNameInput && gNameInput.value.trim()) ? gNameInput.value.trim() : '--';
-  const gPhoneInput = document.getElementById('saleGuarantorPhone');
-  const guarantorPhone = (gPhoneInput && gPhoneInput.value.trim()) ? gPhoneInput.value.trim() : '--';
-  const gNatIdInput = document.getElementById('saleGuarantorNationalId');
-  const guarantorNationalId = (gNatIdInput && gNatIdInput.value.trim()) ? gNatIdInput.value.trim() : '--';
-
-  const typeSelect = document.getElementById('saleTypeSelect');
-  const saleType = typeSelect ? typeSelect.value : 'cash';
-  const today = new Date().toISOString().split('T')[0];
-  const sales = getStoredSales();
-  const newInvoiceId = 'INV-' + (sales.length + 1);
-
-  const deviceNamesCombined = currentSaleInvoiceCart.map(i => `${i.name} (عدد ${i.qty})`).join(' + ');
-  const serialsCombined = currentSaleInvoiceCart.map(i => i.serial).join(', ');
-  let totalQty = 0;
-  let totalCashPrice = 0;
-  currentSaleInvoiceCart.forEach(i => { totalQty += i.qty; totalCashPrice += i.total; });
-
-  if (saleType === 'cash') {
-    const newSale = {
-      id: newInvoiceId,
-      date: today,
-      customerName,
-      customerPhone,
-      nationalId: '--',
-      guarantorName: '--',
-      guarantorPhone: '--',
-      guarantorNationalId: '--',
-      deviceName: deviceNamesCombined,
-      rawDeviceName: currentSaleInvoiceCart[0].name,
-      serialNumber: serialsCombined,
-      type: 'كاش',
-      quantity: totalQty,
-      unitPrice: totalCashPrice / totalQty,
-      totalPrice: totalCashPrice,
-      paidImmediately: totalCashPrice,
-      contractId: null,
-      items: [...currentSaleInvoiceCart]
-    };
-    sales.unshift(newSale);
-    setStoredSales(sales);
-    closeModal('newSaleModal');
-    clearSaleModalFields();
-    renderDashboard();
-    renderInventoryTable();
-    renderSalesTable();
-    showToast(`تم حفظ الفاتورة الكاش (${newInvoiceId}) بنجاح`, 'success');
-  } else {
-    const math = calculateInstallmentMath();
-    const contracts = getStoredContracts();
-    const existingClient = contracts.find(c => (c.customerPhone || '').toString().trim() === customerPhone.trim());
-    const clientCodeToUse = existingClient && existingClient.clientCode ? existingClient.clientCode : (contracts.length > 0 ? (Math.max(...contracts.map(c => c.clientCode || 0)) + 1) : 1);
-
-    const contractId = 'CNT-' + (contracts.length + 1);
-    const stDateInput = document.getElementById('instStartDate');
-    const startDateStr = (stDateInput && stDateInput.value) ? stDateInput.value : today;
-
-    const installmentsList = [];
-    let currentMonthDate = new Date(startDateStr);
-    for (let i = 1; i <= math.months; i++) {
-      installmentsList.push({ number: i, dueDate: currentMonthDate.toISOString().split('T')[0], amount: math.monthlyAmount, status: 'قادم', paidDate: null, paidActual: 0 });
-      currentMonthDate.setMonth(currentMonthDate.getMonth() + 1);
-    }
-
-    contracts.unshift({
-      clientCode: clientCodeToUse,
-      id: contractId,
-      invoiceDate: today,
-      customerName,
-      customerPhone,
-      nationalId,
-      guarantorName,
-      guarantorPhone,
-      guarantorNationalId,
-      items: [...currentSaleInvoiceCart],
-      deviceName: deviceNamesCombined,
-      rawDeviceName: currentSaleInvoiceCart[0].name,
-      serialNumber: serialsCombined,
-      quantity: totalQty,
-      cashPrice: math.cashPrice,
-      downPayment: math.downPayment,
-      months: math.months,
-      interestRate: math.interestRate,
-      totalWithInterest: math.grandTotalContract,
-      monthlyAmount: math.monthlyAmount,
-      paidAmount: math.downPayment,
-      remainingAmount: math.totalRemainingWithInterest,
-      startDate: startDateStr,
-      installments: installmentsList
-    });
-    setStoredContracts(contracts);
-
-    sales.unshift({
-      id: newInvoiceId,
-      date: today,
-      customerName,
-      customerPhone,
-      nationalId,
-      guarantorName,
-      guarantorPhone,
-      guarantorNationalId,
-      deviceName: deviceNamesCombined,
-      rawDeviceName: currentSaleInvoiceCart[0].name,
-      serialNumber: serialsCombined,
-      type: 'تقسيط',
-      quantity: totalQty,
-      unitPrice: math.cashPrice / totalQty,
-      totalPrice: math.grandTotalContract,
-      paidImmediately: math.downPayment,
-      contractId: contractId,
-      items: [...currentSaleInvoiceCart]
-    });
-    setStoredSales(sales);
-    closeModal('newSaleModal');
-    clearSaleModalFields();
-    renderDashboard();
-    renderInventoryTable();
-    renderInstallmentsTable();
-    renderSalesTable();
-    showToast(`تم حفظ عقد التقسيط للعميل (${customerName}) كود (#${clientCodeToUse}) بنجاح`, 'success');
-  }
-}
-
-// الأقساط وملفات العملاء
+// =================== الأقساط وملفات العملاء ===================
 function renderInstallmentsTable() {
   const contracts = getStoredContracts();
   const tbody = document.getElementById('installmentsContractsTableBody');
@@ -1130,7 +715,10 @@ function renderInstallmentsTable() {
            (cl.guarantorName || '').toLowerCase().includes(search);
   });
 
-  if (clientsList.length === 0) { tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-slate-500">لا يوجد عملاء أو أقساط مسجلة بعد.</td></tr>'; return; }
+  if (clientsList.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-slate-500">لا يوجد عملاء أو أقساط مسجلة بعد.</td></tr>';
+    return;
+  }
 
   clientsList.forEach(cl => {
     tbody.innerHTML += `
@@ -1223,6 +811,29 @@ function selectInvoiceTabInProfile(invoiceId) {
   openCustomerProfileModal(activeCustomerPhoneForProfile, invoiceId);
 }
 
+function openNewSaleForThisCustomer() {
+  if (!activeCustomerPhoneForProfile) return;
+  const contracts = getStoredContracts().filter(c => (c.customerPhone || '').toString().trim() === activeCustomerPhoneForProfile.trim());
+  if (contracts.length === 0) return;
+  const cl = contracts[0];
+
+  closeModal('customerProfileModal');
+  openModal('newSaleModal');
+
+  const nameInput = document.getElementById('saleCustomerName');
+  if (nameInput) nameInput.value = cl.customerName || '';
+  const phoneInput = document.getElementById('saleCustomerPhone');
+  if (phoneInput) phoneInput.value = cl.customerPhone || '';
+  const natInput = document.getElementById('saleCustomerNationalId');
+  if (natInput) natInput.value = cl.nationalId || '';
+  const gName = document.getElementById('saleGuarantorName');
+  if (gName) gName.value = cl.guarantorName || '';
+  const gPhone = document.getElementById('saleGuarantorPhone');
+  if (gPhone) gPhone.value = cl.guarantorPhone || '';
+  const gNat = document.getElementById('saleGuarantorNationalId');
+  if (gNat) gNat.value = cl.guarantorNationalId || '';
+}
+
 function renderActiveInvoiceDetailsInProfile() {
   const contracts = getStoredContracts();
   const cnt = contracts.find(c => c.id === activeInvoiceIdInProfile);
@@ -1307,7 +918,7 @@ function renderActiveInvoiceDetailsInProfile() {
                         تحصيل 💰
                       </button>
                     ` : `
-                      <button onclick="printInstallmentReceipt(cnt, ${inst.number}, ${paidSoFar}, ${cnt.remainingAmount})" class="px-2 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded text-[10px]">
+                      <button onclick="printInstallmentReceiptById('${cnt.id}', ${inst.number}, ${paidSoFar})" class="px-2 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded text-[10px]">
                         إيصال 🖨️
                       </button>
                     `}
@@ -1367,54 +978,645 @@ function updateCollectModalPreview() {
   }
 }
 
-// تعديل الفواتير
-function openEditInvoiceModal(identifier) {
-  const sales = getStoredSales();
+function confirmCollectInstallment() {
+  if (!currentCollectingContractId || !currentCollectingInstallmentNum) return;
+  const paidInput = document.getElementById('colModalPaidInput');
+  const paidVal = paidInput ? parseFloat(paidInput.value) : 0;
+  if (isNaN(paidVal) || paidVal <= 0) { alert('يرجى كتابة المبلغ المسدد بصورة صحيحة.'); return; }
+
   const contracts = getStoredContracts();
-  let targetSale = sales.find(s => s.id === identifier || s.contractId === identifier);
-  let targetContract = contracts.find(c => c.id === identifier || (targetSale && c.id === targetSale.contractId));
-  if (!targetSale && !targetContract) return;
+  const cnt = contracts.find(c => c.id === currentCollectingContractId);
+  if (!cnt) return;
 
-  currentEditingInvoiceId = targetSale ? targetSale.id : targetContract.id;
-  const isInstallment = (targetSale && targetSale.type === 'تقسيط') || !!targetContract;
+  const instIndex = cnt.installments.findIndex(i => i.number === currentCollectingInstallmentNum);
+  if (instIndex === -1) return;
+  const inst = cnt.installments[instIndex];
+  const dt = getFormattedDateTimeNow();
+  const diff = currentCollectingRemainingAmount - paidVal;
 
-  const lbl = document.getElementById('editInvoiceIdLabel');
-  if (lbl) lbl.innerText = `#${targetSale ? targetSale.id : targetContract.id}`;
-  const nameIn = document.getElementById('editCustomerNameInput');
-  if (nameIn) nameIn.value = targetSale ? targetSale.customerName : targetContract.customerName;
-  const phoneIn = document.getElementById('editCustomerPhoneInput');
-  if (phoneIn) phoneIn.value = targetSale ? targetSale.customerPhone : targetContract.customerPhone;
-  const serIn = document.getElementById('editSerialInput');
-  if (serIn) serIn.value = targetSale ? targetSale.serialNumber : targetContract.serialNumber;
+  inst.paidActual = (inst.paidActual || 0) + paidVal;
 
-  const rawDevice = targetContract ? targetContract.rawDeviceName : (targetSale.rawDeviceName || (targetSale.deviceName ? targetSale.deviceName.split(' (عدد')[0] : ''));
-  const rawDevIn = document.getElementById('editDeviceRawNameInput');
-  if (rawDevIn) rawDevIn.value = rawDevice;
-
-  const qty = targetSale ? (targetSale.quantity || 1) : (targetContract.quantity || 1);
-  const unitPrice = targetSale && targetSale.unitPrice ? targetSale.unitPrice : ((targetContract ? targetContract.cashPrice : targetSale.totalPrice) / qty);
-
-  const qtyIn = document.getElementById('editQuantityInput');
-  if (qtyIn) qtyIn.value = qty;
-  const upIn = document.getElementById('editUnitPriceInput');
-  if (upIn) upIn.value = unitPrice;
-
-  const instBox = document.getElementById('editInstallmentBox');
-  if (instBox) {
-    if (isInstallment && targetContract) {
-      instBox.classList.remove('hidden');
-      const dpIn = document.getElementById('editDownPaymentInput');
-      if (dpIn) dpIn.value = targetContract.downPayment || 0;
-      const irIn = document.getElementById('editInterestRateInput');
-      if (irIn) irIn.value = targetContract.interestRate || 15;
-      const mIn = document.getElementById('editMonthsInput');
-      if (mIn) mIn.value = targetContract.months || 12;
+  if (diff === 0) {
+    inst.status = 'مدفوع بالكامل';
+    inst.paidDate = dt.date;
+  } else if (diff > 0) {
+    const checkedRadio = document.querySelector('input[name="partialActionType"]:checked');
+    const actionType = checkedRadio ? checkedRadio.value : 'keep_open';
+    if (actionType === 'keep_open') {
+      inst.status = 'مدفوع جزئياً';
+      inst.paidDate = dt.date;
     } else {
-      instBox.classList.add('hidden');
+      inst.status = 'مدفوع بالكامل';
+      inst.paidDate = dt.date;
+      const nextInst = cnt.installments[instIndex + 1];
+      if (nextInst) nextInst.amount += diff;
     }
+  } else {
+    inst.status = 'مدفوع بالكامل';
+    inst.paidDate = dt.date;
+    const nextInst = cnt.installments[instIndex + 1];
+    if (nextInst) nextInst.amount = Math.max(0, nextInst.amount - Math.abs(diff));
   }
-  calculateEditInvoiceMath();
-  openModal('editSaleInvoiceModal');
+
+  cnt.paidAmount = (cnt.paidAmount || 0) + paidVal;
+  cnt.remainingAmount = Math.max(0, cnt.totalWithInterest - cnt.paidAmount);
+
+  setStoredContracts(contracts);
+  
+  logActionToActiveShift('installment', 'تحصيل قسط', `${cnt.customerName} (قسط #${currentCollectingInstallmentNum})`, paidVal);
+
+  closeModal('collectInstallmentModal');
+  renderDashboard();
+  renderInstallmentsTable();
+  if (activeCustomerPhoneForProfile) renderActiveInvoiceDetailsInProfile();
+
+  if (window.Swal) {
+    Swal.fire({
+      title: 'تم تحصيل القسط بنجاح! 💰',
+      html: `تم استلام مبلغ <b>${paidVal.toLocaleString()} ج.م</b> من العميل (${cnt.customerName}).<br>المتبقي عليه: <b>${cnt.remainingAmount.toLocaleString()} ج.م</b>`,
+      icon: 'success',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: 'إرسال إيصال واتساب 📱',
+      denyButtonText: 'طباعة إيصال حراري 🖨️',
+      cancelButtonText: 'تم',
+      confirmButtonColor: '#16a34a',
+      denyButtonColor: '#2563eb'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        sendInstantPaymentWhatsAppReceipt(cnt, currentCollectingInstallmentNum, paidVal);
+      } else if (result.isDenied) {
+        printInstallmentReceipt(cnt, currentCollectingInstallmentNum, paidVal, cnt.remainingAmount);
+      }
+    });
+  } else {
+    showToast(`تم تحصيل ${paidVal.toLocaleString()} ج.م بنجاح`, 'success');
+  }
+}
+
+function sendInstantPaymentWhatsAppReceipt(contract, instNum, paidVal) {
+  const cleanPhone = (contract.customerPhone || '').toString().replace(/[^0-9]/g, '');
+  const dt = getFormattedDateTimeNow();
+  const msg = 
+`إيصال استلام نقدية وسداد قسط 🧾
+معرض أولاد العبد للأجهزة الكهربائية والمنزلية 🏢
+
+عناية السيد / ${contract.customerName} المحترم (كود: #${contract.clientCode || 1})
+تم بحمد الله استلام وتسوية دفعة:
+━━━━━━━━━━━━━━━━━━━
+💵 المبلغ المسدد: ${paidVal.toLocaleString()} ج.م
+📌 بيان السداد: القسط رقم (#${instNum})
+📦 الأجهزة المشتراة: ${contract.deviceName}
+📅 توقيت السداد: ${dt.full}
+━━━━━━━━━━━━━━━━━━━
+💰 إجمالي المتبقي لإغلاق حسابك: ${contract.remainingAmount.toLocaleString()} ج.م
+
+شاكرين لحسن تعاونكم والتزامكم بمواعيد السداد 🌸`;
+
+  window.open(`https://wa.me/2${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function printInstallmentReceiptById(contractId, instNum, paidAmount) {
+  const cnt = getStoredContracts().find(c => c.id === contractId);
+  if (cnt) printInstallmentReceipt(cnt, instNum, paidAmount, cnt.remainingAmount);
+}
+
+function printInstallmentReceipt(contract, instNum, paidAmount, remainingOnContract) {
+  const dt = getFormattedDateTimeNow();
+  const html = `
+    <div style="text-align: center; font-size: 13px; line-height: 1.5; direction: rtl;">
+      <h2 style="margin: 0; font-size: 16px; font-weight: bold;">معرض أولاد العبد</h2>
+      <p style="margin: 2px 0; font-size: 11px;">إيصال استلام وسداد قسط رسمي 🧾</p>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="text-align: right; font-size: 11px;">
+        <p style="margin: 2px 0;"><b>كود العميل:</b> #${contract.clientCode || 1}</p>
+        <p style="margin: 2px 0;"><b>اسم العميل:</b> ${contract.customerName}</p>
+        <p style="margin: 2px 0;"><b>الوقت والتاريخ:</b> ${dt.full}</p>
+        <p style="margin: 2px 0;"><b>الأجهزة:</b> ${contract.deviceName}</p>
+      </div>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="padding: 6px 0; font-size: 14px; font-weight: bold;">
+        <p style="margin: 3px 0;">المبلغ المستلم: <span style="font-size: 16px;">${paidAmount.toLocaleString()} ج.م</span></p>
+        <p style="margin: 3px 0; font-size: 11px; font-weight: normal;">(سداد القسط رقم #${instNum})</p>
+      </div>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="text-align: right; font-size: 11px;">
+        <p style="margin: 2px 0;"><b>إجمالي المتبقي بالكامل طرفكم:</b> <span style="color: #dc2626; font-weight: bold;">${remainingOnContract.toLocaleString()} ج.م</span></p>
+      </div>
+      <div style="border-bottom: 1px dashed #666; margin: 10px 0;"></div>
+      <p style="font-size: 10px; margin: 4px 0;">توقيع المستلم (الخزينة): ....................</p>
+    </div>
+  `;
+  windowPrintReceiptHTML(html);
+}
+
+// =================== فواتير البيع والمبيعات ===================
+function renderSalesTable() {
+  const sales = getStoredSales();
+  const tbody = document.getElementById('salesInvoicesTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  if (sales.length === 0) { tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-500">لا توجد فواتير مبيعات مسجلة بعد.</td></tr>'; return; }
+
+  sales.forEach(s => {
+    tbody.innerHTML += `
+      <tr>
+        <td class="p-2.5 font-bold text-slate-900 dark:text-white cursor-pointer hover:text-blue-500" onclick="viewSingleInvoiceDetails('${s.id}')">#${s.id}</td>
+        <td class="p-2.5 text-slate-500 dark:text-slate-400 font-mono text-xs">${s.date}</td>
+        <td class="p-2.5 font-bold">${s.customerName}<br><span class="text-[10px] text-slate-400 font-normal">${s.customerPhone}</span></td>
+        <td class="p-2.5 cursor-pointer hover:underline" onclick="viewSingleInvoiceDetails('${s.id}')">${s.deviceName}</td>
+        <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.type === 'كاش' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400'}">${s.type}</span></td>
+        <td class="p-2.5 font-bold text-slate-900 dark:text-white">${(parseFloat(s.totalPrice) || 0).toLocaleString()} ج.م</td>
+        <td class="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">${(parseFloat(s.paidImmediately) || 0).toLocaleString()} ج.م</td>
+        <td class="p-2.5 text-center space-x-1 space-x-reverse">
+          <button onclick="viewSingleInvoiceDetails('${s.id}')" class="px-2 py-1 bg-blue-100 dark:bg-blue-600/20 text-blue-700 dark:text-cyan-400 rounded-lg text-xs font-bold">عرض 📄</button>
+          <button onclick="openEditInvoiceModal('${s.id}')" class="px-2 py-1 bg-amber-100 dark:bg-amber-600/20 text-amber-700 dark:text-amber-400 rounded-lg text-xs font-bold">تعديل ✏️</button>
+          ${s.type === 'كاش' ? `<button onclick="deleteCashSaleInvoice('${s.id}')" class="px-2 py-1 bg-rose-100 dark:bg-rose-600/20 text-rose-700 dark:text-rose-400 rounded-lg text-xs font-bold">حذف 🗑️</button>` : `<span class="px-2 py-1 text-[10px] text-slate-400">التقسيط: تعديل فقط</span>`}
+        </td>
+      </tr>
+    `;
+  });
+}
+
+function deleteCashSaleInvoice(saleId) {
+  requireOwnerAuth(() => {
+    const sales = getStoredSales();
+    const sale = sales.find(s => s.id === saleId);
+    if (!sale) return;
+    if (sale.type !== 'كاش') {
+      alert('فواتير التقسيط لا يمكن حذفها؛ المسموح هو التعديل فقط حفاظاً على العقود والأقساط.');
+      return;
+    }
+    if (!confirm(`حذف فاتورة الكاش رقم ${sale.id} للعميل ${sale.customerName}؟ سيتم إرجاع الكمية للمخزن.`)) return;
+    setStoredSales(sales.filter(s => s.id !== saleId));
+    renderSalesTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم حذف فاتورة الكاش وإرجاع الكمية للمخزن.', 'success');
+  });
+}
+
+function handleDeviceSearchInput(term) {
+  const dropdown = document.getElementById('deviceSearchResultsList');
+  if (!dropdown) return;
+  const normalizeSearch = value => String(value || '').toLocaleLowerCase('ar-EG')
+    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/ـ/g, '')
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').trim();
+  const query = normalizeSearch(term);
+  const inventory = buildDynamicInventory();
+
+  const matches = inventory.filter(dev => {
+    if (!query) return true;
+    const itemName = normalizeSearch(dev.name);
+    if (query.length === 1) return itemName.startsWith(query);
+    return itemName.includes(query) || normalizeSearch(dev.barcode).includes(query);
+  });
+  matches.sort((a, b) => {
+    if (!query) return String(a.name).localeCompare(String(b.name), 'ar');
+    const aStarts = normalizeSearch(a.name).startsWith(query) ? 0 : 1;
+    const bStarts = normalizeSearch(b.name).startsWith(query) ? 0 : 1;
+    return aStarts - bStarts || String(a.name).localeCompare(String(b.name), 'ar');
+  });
+
+  if (matches.length === 0) {
+    dropdown.innerHTML = `<div class="p-3 text-center text-slate-500 text-xs">لا يوجد صنف مطابق في المخزن.</div>`;
+    dropdown.classList.remove('hidden');
+    return;
+  }
+
+  const limitedMatches = query ? matches : matches.slice(0, 25);
+  const rowsHtml = limitedMatches.map(item => {
+    const isOut = item.currentQty <= 0;
+    return `
+      <div onclick="applyDeviceFromStock('${item.itemId}')" class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-b border-slate-200 dark:border-slate-800 last:border-0 flex justify-between items-center transition">
+        <div>
+          <b class="text-xs text-slate-900 dark:text-white block">${item.name}</b>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400">المورد: ${item.supplierName}</span>
+        </div>
+        <div class="text-left">
+          <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">${item.cashPrice.toLocaleString()} ج</span>
+          <span class="text-[10px] font-bold ${isOut ? 'text-rose-500' : 'text-blue-600 dark:text-cyan-400'}">${isOut ? 'نفذت الكمية' : 'المتاح: ' + item.currentQty}</span>
+        </div>
+      </div>
+    `;
+  });
+  if (!query && matches.length > 25) {
+    rowsHtml.push(`<div class="p-2 text-center text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900">يتم عرض أول 25 نتيجة — اكتب أول حرف لعرض كل الأصناف المطابقة</div>`);
+  }
+  dropdown.innerHTML = rowsHtml.join('');
+  dropdown.classList.remove('hidden');
+}
+
+function applyDeviceFromStock(itemId) {
+  const inventory = buildDynamicInventory();
+  const item = inventory.find(i => i.itemId === itemId);
+  if (!item) return;
+  currentStrictSelectedDevice = item;
+
+  const input = document.getElementById('saleDeviceInput');
+  const dropdown = document.getElementById('deviceSearchResultsList');
+  const priceInput = document.getElementById('saleItemPriceInput');
+  const qtyInput = document.getElementById('saleItemQtyInput');
+  const badge = document.getElementById('selectedDeviceBadge');
+
+  if (input) input.value = item.name;
+  if (dropdown) dropdown.classList.add('hidden');
+  if (priceInput) priceInput.value = item.cashPrice;
+  if (qtyInput) { qtyInput.max = item.currentQty; qtyInput.value = 1; }
+  if (badge) badge.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✔ تم اختيار: (${item.name})</span> - الرصيد: <b>${item.currentQty}</b> قطع.`;
+}
+
+document.addEventListener('click', function(e) {
+  const dropdown = document.getElementById('deviceSearchResultsList');
+  const input = document.getElementById('saleDeviceInput');
+  if (dropdown && !dropdown.contains(e.target) && e.target !== input) dropdown.classList.add('hidden');
+});
+
+function addItemToSaleCart() {
+  const input = document.getElementById('saleDeviceInput');
+  const devName = input ? input.value.trim() : '';
+  const inventory = buildDynamicInventory();
+  const matched = inventory.find(i => i.name.toLowerCase() === devName.toLowerCase()) || currentStrictSelectedDevice;
+
+  if (!matched || matched.name !== devName) {
+    alert('عفواً! يرجى اختيار الصنف من قائمة المخزن لضمان خصم الرصيد.');
+    return;
+  }
+
+  const priceInput = document.getElementById('saleItemPriceInput');
+  const unitPrice = priceInput ? (parseFloat(priceInput.value) || 0) : matched.cashPrice;
+  const qtyInput = document.getElementById('saleItemQtyInput');
+  const qty = qtyInput ? (parseInt(qtyInput.value) || 1) : 1;
+
+  if (qty <= 0) {
+    alert('يرجى تحديد كمية صحيحة.');
+    return;
+  }
+
+  if (qty > matched.currentQty) {
+    alert(`الكمية المطلوبة (${qty}) أكبر من رصيد المخزن المتوفر (${matched.currentQty}).`);
+    return;
+  }
+
+  const serialInput = document.getElementById('saleItemSerialInput');
+  const serial = (serialInput && serialInput.value.trim()) ? serialInput.value.trim() : 'SN-AUTO';
+
+  currentSaleInvoiceCart.push({
+    itemId: matched.itemId,
+    name: matched.name,
+    rawName: matched.name,
+    qty,
+    unitPrice,
+    total: qty * unitPrice,
+    serial
+  });
+
+  input.value = '';
+  currentStrictSelectedDevice = null;
+  if (priceInput) priceInput.value = '';
+  if (serialInput) serialInput.value = '';
+  const badge = document.getElementById('selectedDeviceBadge');
+  if (badge) badge.innerHTML = '';
+  renderSaleCartTbody();
+}
+
+function clearSaleModalFields() {
+  currentSaleInvoiceCart = [];
+  currentStrictSelectedDevice = null;
+  ['saleCustomerName', 'saleCustomerPhone', 'saleCustomerNationalId', 'saleGuarantorName', 'saleGuarantorPhone', 'saleGuarantorNationalId', 'saleDeviceInput', 'saleItemPriceInput', 'saleItemSerialInput'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const dpIn = document.getElementById('instDownPayment');
+  if (dpIn) dpIn.value = '0';
+  const mIn = document.getElementById('instMonths');
+  if (mIn) mIn.value = '10';
+  const irIn = document.getElementById('instInterestRate');
+  if (irIn) irIn.value = '35';
+
+  const badge = document.getElementById('selectedDeviceBadge');
+  if (badge) badge.innerHTML = '';
+  const typeSelect = document.getElementById('saleTypeSelect');
+  if (typeSelect) typeSelect.value = 'cash';
+  toggleInstallmentFields();
+  renderSaleCartTbody();
+}
+
+function renderSaleCartTbody() {
+  const tbody = document.getElementById('saleCartTbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  let grandTotal = 0;
+
+  currentSaleInvoiceCart.forEach((item, idx) => {
+    grandTotal += item.total;
+    tbody.innerHTML += `
+      <tr>
+        <td class="p-2 font-bold text-slate-900 dark:text-white">${item.name}</td>
+        <td class="p-2 font-mono text-blue-600 dark:text-cyan-300 text-xs">${item.serial}</td>
+        <td class="p-2 text-center font-bold text-blue-600 dark:text-cyan-400">${item.qty}</td>
+        <td class="p-2 text-slate-600 dark:text-slate-300">${item.unitPrice.toLocaleString()} ج</td>
+        <td class="p-2 font-bold text-slate-900 dark:text-white">${item.total.toLocaleString()} ج</td>
+        <td class="p-2 text-center">
+          <button onclick="removeSaleCartItem(${idx})" class="text-rose-500 hover:text-rose-400"><i class="fa-solid fa-xmark"></i></button>
+        </td>
+      </tr>
+    `;
+  });
+
+  if (currentSaleInvoiceCart.length === 0) tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">السلة فارغة.</td></tr>';
+  const grandDisplay = document.getElementById('saleCartGrandTotalDisplay');
+  if (grandDisplay) grandDisplay.innerText = `${grandTotal.toLocaleString()} ج.م`;
+  calculateInstallmentMath();
+}
+
+function removeSaleCartItem(idx) {
+  currentSaleInvoiceCart.splice(idx, 1);
+  renderSaleCartTbody();
+}
+
+function toggleInstallmentFields() {
+  const typeSelect = document.getElementById('saleTypeSelect');
+  if (!typeSelect) return;
+  const isInstallment = typeSelect.value === 'installment';
+  const installmentBox = document.getElementById('installmentFieldsBox');
+  if (installmentBox) installmentBox.classList.toggle('hidden', !isInstallment);
+  const guarantorBox = document.getElementById('guarantorAndNationalIdBox');
+  if (guarantorBox) guarantorBox.classList.toggle('hidden', !isInstallment);
+  if (isInstallment) calculateInstallmentMath();
+}
+
+function calculateInstallmentMath() {
+  let cashTotal = 0;
+  currentSaleInvoiceCart.forEach(it => cashTotal += it.total);
+  const dpInput = document.getElementById('instDownPayment');
+  const downPayment = dpInput ? (parseFloat(dpInput.value) || 0) : 0;
+  const mInput = document.getElementById('instMonths');
+  const months = mInput ? (parseInt(mInput.value) || 10) : 10;
+  const irInput = document.getElementById('instInterestRate');
+  const interestRate = irInput ? (parseFloat(irInput.value) || 0) : 0;
+
+  const remainingBase = Math.max(0, cashTotal - downPayment);
+  const interestAmount = Math.round(remainingBase * (interestRate / 100));
+  const totalRemainingWithInterest = remainingBase + interestAmount;
+  const grandTotalContract = downPayment + totalRemainingWithInterest;
+  const monthlyAmount = months > 0 ? Math.round(totalRemainingWithInterest / months) : 0;
+
+  const intValElem = document.getElementById('instCalculatedInterestVal');
+  if (intValElem) intValElem.innerText = `${interestAmount.toLocaleString()} ج.م`;
+
+  const totElem = document.getElementById('instCalculatedTotal');
+  if (totElem) totElem.innerText = `${grandTotalContract.toLocaleString()} ج.م`;
+
+  const moElem = document.getElementById('instCalculatedMonthly');
+  if (moElem) moElem.innerText = `${monthlyAmount.toLocaleString()} ج / شهر`;
+
+  return {
+    cashPrice: cashTotal,
+    downPayment,
+    months,
+    interestRate,
+    interestAmount,
+    grandTotalContract,
+    monthlyAmount,
+    totalRemainingWithInterest
+  };
+}
+
+function handleSaveSaleInvoice() {
+  if (currentSaleInvoiceCart.length === 0) { alert('يرجى إضافة جهاز واحد على الأقل للسلة.'); return; }
+  const nameInput = document.getElementById('saleCustomerName');
+  const phoneInput = document.getElementById('saleCustomerPhone');
+  if (!nameInput || !phoneInput) return;
+  const customerName = nameInput.value.trim();
+  const customerPhone = phoneInput.value.trim();
+  if (!customerName || !customerPhone) { alert('يرجى كتابة اسم العميل ورقم الهاتف.'); return; }
+
+  const natIdInput = document.getElementById('saleCustomerNationalId');
+  const nationalId = (natIdInput && natIdInput.value.trim()) ? natIdInput.value.trim() : '--';
+  const gNameInput = document.getElementById('saleGuarantorName');
+  const guarantorName = (gNameInput && gNameInput.value.trim()) ? gNameInput.value.trim() : '--';
+  const gPhoneInput = document.getElementById('saleGuarantorPhone');
+  const guarantorPhone = (gPhoneInput && gPhoneInput.value.trim()) ? gPhoneInput.value.trim() : '--';
+  const gNatIdInput = document.getElementById('saleGuarantorNationalId');
+  const guarantorNationalId = (gNatIdInput && gNatIdInput.value.trim()) ? gNatIdInput.value.trim() : '--';
+
+  const typeSelect = document.getElementById('saleTypeSelect');
+  const saleType = typeSelect ? typeSelect.value : 'cash';
+  const dt = getFormattedDateTimeNow();
+  const sales = getStoredSales();
+  const newInvoiceId = 'INV-' + (sales.length + 1);
+
+  const deviceNamesCombined = currentSaleInvoiceCart.map(i => `${i.name} (عدد ${i.qty})`).join(' + ');
+  const serialsCombined = currentSaleInvoiceCart.map(i => i.serial).join(', ');
+  let totalQty = 0;
+  let totalCashPrice = 0;
+  currentSaleInvoiceCart.forEach(i => { totalQty += i.qty; totalCashPrice += i.total; });
+
+  if (saleType === 'cash') {
+    const newSale = {
+      id: newInvoiceId,
+      date: dt.full,
+      rawDate: dt.date,
+      time: dt.time,
+      customerName,
+      customerPhone,
+      nationalId: '--',
+      guarantorName: '--',
+      guarantorPhone: '--',
+      guarantorNationalId: '--',
+      deviceName: deviceNamesCombined,
+      rawDeviceName: currentSaleInvoiceCart[0].name,
+      serialNumber: serialsCombined,
+      type: 'كاش',
+      quantity: totalQty,
+      unitPrice: totalCashPrice / totalQty,
+      totalPrice: totalCashPrice,
+      paidImmediately: totalCashPrice,
+      contractId: null,
+      items: [...currentSaleInvoiceCart]
+    };
+    sales.unshift(newSale);
+    setStoredSales(sales);
+
+    logActionToActiveShift('sale', 'بيع كاش', `${customerName} (${deviceNamesCombined})`, totalCashPrice);
+
+    closeModal('newSaleModal');
+    clearSaleModalFields();
+    renderDashboard();
+    renderInventoryTable();
+    renderSalesTable();
+    renderCustomersDirectory();
+    showToast(`تم حفظ الفاتورة الكاش (${newInvoiceId}) بنجاح`, 'success');
+  } else {
+    const math = calculateInstallmentMath();
+    const contracts = getStoredContracts();
+    
+    const existingClient = contracts.find(c => (c.customerPhone || '').toString().trim() === customerPhone.trim());
+    const clientCodeToUse = existingClient && existingClient.clientCode ? existingClient.clientCode : (contracts.length > 0 ? (Math.max(...contracts.map(c => c.clientCode || 0)) + 1) : 1);
+
+    const contractId = 'CNT-' + (contracts.length + 1);
+    const stDateInput = document.getElementById('instStartDate');
+    const startDateStr = (stDateInput && stDateInput.value) ? stDateInput.value : dt.date;
+
+    const installmentsList = [];
+    let currentMonthDate = new Date(startDateStr);
+    for (let i = 1; i <= math.months; i++) {
+      installmentsList.push({ number: i, dueDate: currentMonthDate.toISOString().split('T')[0], amount: math.monthlyAmount, status: 'قادم', paidDate: null, paidActual: 0 });
+      currentMonthDate.setMonth(currentMonthDate.getMonth() + 1);
+    }
+
+    contracts.unshift({
+      clientCode: clientCodeToUse,
+      id: contractId,
+      invoiceDate: dt.full,
+      rawDate: dt.date,
+      time: dt.time,
+      customerName,
+      customerPhone,
+      nationalId: (nationalId !== '--') ? nationalId : (existingClient?.nationalId || '--'),
+      guarantorName: (guarantorName !== '--') ? guarantorName : (existingClient?.guarantorName || '--'),
+      guarantorPhone: (guarantorPhone !== '--') ? guarantorPhone : (existingClient?.guarantorPhone || '--'),
+      guarantorNationalId: (guarantorNationalId !== '--') ? guarantorNationalId : (existingClient?.guarantorNationalId || '--'),
+      items: [...currentSaleInvoiceCart],
+      deviceName: deviceNamesCombined,
+      rawDeviceName: currentSaleInvoiceCart[0].name,
+      serialNumber: serialsCombined,
+      quantity: totalQty,
+      cashPrice: math.cashPrice,
+      downPayment: math.downPayment,
+      months: math.months,
+      interestRate: math.interestRate,
+      interestAmount: math.interestAmount,
+      totalWithInterest: math.grandTotalContract,
+      monthlyAmount: math.monthlyAmount,
+      paidAmount: math.downPayment,
+      remainingAmount: math.totalRemainingWithInterest,
+      startDate: startDateStr,
+      installments: installmentsList
+    });
+    setStoredContracts(contracts);
+
+    sales.unshift({
+      id: newInvoiceId,
+      date: dt.full,
+      rawDate: dt.date,
+      time: dt.time,
+      customerName,
+      customerPhone,
+      nationalId,
+      guarantorName,
+      guarantorPhone,
+      guarantorNationalId,
+      deviceName: deviceNamesCombined,
+      rawDeviceName: currentSaleInvoiceCart[0].name,
+      serialNumber: serialsCombined,
+      type: 'تقسيط',
+      quantity: totalQty,
+      unitPrice: math.cashPrice / totalQty,
+      totalPrice: math.grandTotalContract,
+      paidImmediately: math.downPayment,
+      contractId: contractId,
+      items: [...currentSaleInvoiceCart]
+    });
+    setStoredSales(sales);
+
+    logActionToActiveShift('sale', 'بيع تقسيط (مقدم)', `${customerName} (${deviceNamesCombined}) - إجمالي العقد ${math.grandTotalContract.toLocaleString()} ج`, math.downPayment);
+
+    closeModal('newSaleModal');
+    clearSaleModalFields();
+    renderDashboard();
+    renderInventoryTable();
+    renderInstallmentsTable();
+    renderSalesTable();
+    renderCustomersDirectory();
+    showToast(`تم حفظ عقد التقسيط للعميل (${customerName}) بنجاح`, 'success');
+  }
+}
+
+function viewSingleInvoiceDetails(saleId) {
+  currentViewedSaleIdForPrint = saleId;
+  const sales = getStoredSales();
+  const sale = sales.find(s => s.id === saleId);
+  if (!sale) return;
+
+  const idElem = document.getElementById('vsimInvoiceId');
+  if (idElem) idElem.innerText = `#${sale.id}`;
+
+  const metaElem = document.getElementById('vsimClientMeta');
+  if (metaElem) metaElem.innerText = `العميل: ${sale.customerName} | الهاتف: ${sale.customerPhone} | النوع: ${sale.type}`;
+
+  const grandElem = document.getElementById('vsimGrandTotal');
+  if (grandElem) grandElem.innerText = `${(sale.totalPrice || 0).toLocaleString()} ج.م`;
+
+  const items = parseItemsFromRecord(sale);
+  const tbody = document.getElementById('vsimItemsTbody');
+  if (tbody) {
+    tbody.innerHTML = items.map(it => `
+      <tr>
+        <td class="p-2 text-center font-bold text-blue-600 dark:text-cyan-400">${it.qty}</td>
+        <td class="p-2 font-bold text-slate-900 dark:text-white">${it.name}</td>
+        <td class="p-2 font-mono text-[11px] text-blue-500">${it.serial || sale.serialNumber || '--'}</td>
+        <td class="p-2 text-slate-600 dark:text-slate-300">${(it.unitPrice || 0).toLocaleString()} ج.م</td>
+        <td class="p-2 font-bold text-emerald-600 dark:text-emerald-400">${(it.total || (it.qty * it.unitPrice) || 0).toLocaleString()} ج.م</td>
+      </tr>
+    `).join('');
+  }
+  openModal('viewSingleInvoiceModal');
+}
+
+function openEditInvoiceModal(identifier) {
+  requireOwnerAuth(() => {
+    const sales = getStoredSales();
+    const contracts = getStoredContracts();
+    let targetSale = sales.find(s => s.id === identifier || s.contractId === identifier);
+    let targetContract = contracts.find(c => c.id === identifier || (targetSale && c.id === targetSale.contractId));
+    if (!targetSale && !targetContract) return;
+
+    currentEditingInvoiceId = targetSale ? targetSale.id : targetContract.id;
+    const isInstallment = (targetSale && targetSale.type === 'تقسيط') || !!targetContract;
+    const invoiceItems = (targetSale && Array.isArray(targetSale.items) && targetSale.items.length ? targetSale.items : (targetContract && Array.isArray(targetContract.items) ? targetContract.items : []));
+    currentEditingInvoiceMultiItem = invoiceItems.length > 1;
+
+    const lbl = document.getElementById('editInvoiceIdLabel');
+    if (lbl) lbl.innerText = `#${targetSale ? targetSale.id : targetContract.id}`;
+    const nameIn = document.getElementById('editCustomerNameInput');
+    if (nameIn) nameIn.value = targetSale ? targetSale.customerName : targetContract.customerName;
+    const phoneIn = document.getElementById('editCustomerPhoneInput');
+    if (phoneIn) phoneIn.value = targetSale ? targetSale.customerPhone : targetContract.customerPhone;
+    const serIn = document.getElementById('editSerialInput');
+    if (serIn) serIn.value = targetSale ? targetSale.serialNumber : targetContract.serialNumber;
+
+    const rawDevice = targetContract ? targetContract.rawDeviceName : (targetSale.rawDeviceName || (targetSale.deviceName ? targetSale.deviceName.split(' (عدد')[0] : ''));
+    const rawDevIn = document.getElementById('editDeviceRawNameInput');
+    if (rawDevIn) rawDevIn.value = rawDevice;
+
+    const qty = targetSale ? (targetSale.quantity || 1) : (targetContract.quantity || 1);
+    const unitPrice = targetSale && targetSale.unitPrice ? targetSale.unitPrice : ((targetContract ? targetContract.cashPrice : targetSale.totalPrice) / qty);
+
+    const qtyIn = document.getElementById('editQuantityInput');
+    if (qtyIn) { qtyIn.value = qty; qtyIn.disabled = currentEditingInvoiceMultiItem; }
+    const upIn = document.getElementById('editUnitPriceInput');
+    if (upIn) { upIn.value = unitPrice; upIn.disabled = currentEditingInvoiceMultiItem; }
+    if (rawDevIn) rawDevIn.disabled = currentEditingInvoiceMultiItem;
+    if (serIn) serIn.disabled = currentEditingInvoiceMultiItem;
+    if (currentEditingInvoiceMultiItem) showToast('الفاتورة متعددة الأصناف: يمكنك تعديل بيانات العميل، أما تعديل بنود الأصناف فسيظل كما هو حفاظاً على تفاصيل الفاتورة.', 'info');
+
+    const instBox = document.getElementById('editInstallmentBox');
+    if (instBox) {
+      if (isInstallment && targetContract) {
+        instBox.classList.remove('hidden');
+        const dpIn = document.getElementById('editDownPaymentInput');
+        if (dpIn) dpIn.value = targetContract.downPayment || 0;
+        const irIn = document.getElementById('editInterestRateInput');
+        if (irIn) irIn.value = targetContract.interestRate || 35;
+        const mIn = document.getElementById('editMonthsInput');
+        if (mIn) mIn.value = targetContract.months || 10;
+      } else {
+        instBox.classList.add('hidden');
+      }
+    }
+    calculateEditInvoiceMath();
+    openModal('editSaleInvoiceModal');
+  });
 }
 
 function calculateEditInvoiceMath() {
@@ -1434,15 +1636,17 @@ function calculateEditInvoiceMath() {
     const irIn = document.getElementById('editInterestRateInput');
     const interestRate = irIn ? (parseFloat(irIn.value) || 0) : 0;
     const mIn = document.getElementById('editMonthsInput');
-    const months = mIn ? (parseInt(mIn.value) || 12) : 12;
+    const months = mIn ? (parseInt(mIn.value) || 10) : 10;
 
     const remainingBase = Math.max(0, cashTotal - downPayment);
-    const interestAmount = remainingBase * (interestRate / 100) * (months / 12);
+    const interestAmount = Math.round(remainingBase * (interestRate / 100));
     const grandTotalContract = downPayment + remainingBase + interestAmount;
     const monthlyAmount = months > 0 ? Math.round((remainingBase + interestAmount) / months) : 0;
 
+    const cInt = document.getElementById('editCalculatedInterest');
+    if (cInt) cInt.innerText = `${interestAmount.toLocaleString()} ج`;
     const cTot = document.getElementById('editCalculatedTotal');
-    if (cTot) cTot.innerText = `${Math.round(grandTotalContract).toLocaleString()} ج`;
+    if (cTot) cTot.innerText = `${grandTotalContract.toLocaleString()} ج`;
     const cMo = document.getElementById('editCalculatedMonthly');
     if (cMo) cMo.innerText = `${monthlyAmount.toLocaleString()} ج`;
   }
@@ -1464,6 +1668,17 @@ function handleSaveInvoiceEdits() {
   if (!nameIn || !phoneIn || !qtyIn || !upIn) return;
   const newCustName = nameIn.value.trim();
   const newCustPhone = phoneIn.value.trim();
+  if (!newCustName || !newCustPhone) { alert('يرجى كتابة اسم العميل ورقم الهاتف.'); return; }
+  if (currentEditingInvoiceMultiItem) {
+    if (targetSale) { targetSale.customerName = newCustName; targetSale.customerPhone = newCustPhone; }
+    if (targetContract) { targetContract.customerName = newCustName; targetContract.customerPhone = newCustPhone; }
+    setStoredContracts(contracts); setStoredSales(sales);
+    currentEditingInvoiceMultiItem = false;
+    closeModal('editSaleInvoiceModal');
+    renderDashboard(); renderInstallmentsTable(); renderSalesTable(); renderInventoryTable();
+    showToast('تم تعديل بيانات العميل مع الحفاظ على جميع بنود الفاتورة.', 'success');
+    return;
+  }
   const newSerial = serIn ? serIn.value.trim() : '';
   const newQty = parseInt(qtyIn.value) || 1;
   const newUnitPrice = parseFloat(upIn.value) || 0;
@@ -1471,7 +1686,7 @@ function handleSaveInvoiceEdits() {
   const rawDevice = devIn ? devIn.value : '';
   const newDisplayName = `${rawDevice} (عدد ${newQty})`;
 
-  if (!newCustName || !newCustPhone || newQty < 1 || newUnitPrice <= 0) { alert('يرجى التحقق من صحة البيانات.'); return; }
+  if (newQty < 1 || newUnitPrice <= 0 || !rawDevice.trim()) { alert('يرجى التحقق من اسم الصنف والكمية والسعر.'); return; }
 
   if (targetContract) {
     const dpIn = document.getElementById('editDownPaymentInput');
@@ -1479,11 +1694,11 @@ function handleSaveInvoiceEdits() {
     const irIn = document.getElementById('editInterestRateInput');
     const interestRate = irIn ? (parseFloat(irIn.value) || 0) : 0;
     const mIn = document.getElementById('editMonthsInput');
-    const months = mIn ? (parseInt(mIn.value) || 12) : 12;
+    const months = mIn ? (parseInt(mIn.value) || 10) : 10;
 
     const remainingBase = Math.max(0, newCashTotal - downPayment);
-    const interestAmount = remainingBase * (interestRate / 100) * (months / 12);
-    const grandTotalContract = Math.round(downPayment + remainingBase + interestAmount);
+    const interestAmount = Math.round(remainingBase * (interestRate / 100));
+    const grandTotalContract = downPayment + remainingBase + interestAmount;
     const monthlyAmount = months > 0 ? Math.round((remainingBase + interestAmount) / months) : 0;
 
     targetContract.customerName = newCustName;
@@ -1495,10 +1710,15 @@ function handleSaveInvoiceEdits() {
     targetContract.cashPrice = newCashTotal;
     targetContract.downPayment = downPayment;
     targetContract.interestRate = interestRate;
+    targetContract.interestAmount = interestAmount;
     targetContract.months = months;
     targetContract.totalWithInterest = grandTotalContract;
     targetContract.monthlyAmount = monthlyAmount;
     targetContract.remainingAmount = Math.max(0, grandTotalContract - targetContract.paidAmount);
+    if (Array.isArray(targetContract.items) && targetContract.items.length === 1) {
+      const oldItem = targetContract.items[0] || {};
+      targetContract.items = [{ ...oldItem, name: rawDevice, qty: newQty, unitPrice: newUnitPrice, total: newCashTotal, serial: newSerial }];
+    }
   }
 
   if (targetSale) {
@@ -1516,12 +1736,17 @@ function handleSaveInvoiceEdits() {
       targetSale.totalPrice = targetContract.totalWithInterest;
       targetSale.paidImmediately = targetContract.downPayment;
     }
+    // مزامنة تفاصيل الصنف في الفاتورة أحادية الصنف فقط؛ الفواتير متعددة الأصناف محفوظة دون تغيير بنودها.
+    if (Array.isArray(targetSale.items) && targetSale.items.length === 1) {
+      const oldItem = targetSale.items[0] || {};
+      targetSale.items = [{ ...oldItem, name: rawDevice, qty: newQty, unitPrice: newUnitPrice, total: newCashTotal, serial: newSerial }];
+    }
   }
 
   setStoredContracts(contracts);
   setStoredSales(sales);
+  currentEditingInvoiceMultiItem = false;
   closeModal('editSaleInvoiceModal');
-
   renderDashboard();
   renderInstallmentsTable();
   renderSalesTable();
@@ -1529,7 +1754,7 @@ function handleSaveInvoiceEdits() {
   showToast('تم حفظ التعديلات بنجاح.', 'success');
 }
 
-// الموردين والتوريدات
+// =================== الموردين ===================
 function renderSuppliersTable() {
   const suppliers = getDetailedSuppliers();
   const listContainer = document.getElementById('suppliersMasterList');
@@ -1562,6 +1787,10 @@ function renderSuppliersTable() {
           </span>
         </div>
         <p class="text-[10px] text-slate-400 mt-1">${sup.phone}</p>
+        <div class="flex gap-2 mt-2" onclick="event.stopPropagation()">
+          <button onclick="editSupplierProfile('${sup.id}')" class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">تعديل المورد ✏️</button>
+          <button onclick="deleteSupplierProfile('${sup.id}')" class="px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-bold">حذف المورد 🗑️</button>
+        </div>
       </div>
     `;
   });
@@ -1584,15 +1813,16 @@ function renderSelectedSupplierDetails() {
     grandTotal += itemTot; grandPaid += itemPd;
     rowsHtml += `
       <tr>
-        <td class="p-2.5 text-slate-500 dark:text-slate-400">${it.date || '--'}</td>
+        <td class="p-2.5 text-slate-500 dark:text-slate-400 font-mono text-xs">${it.date || '--'}</td>
         <td class="p-2.5 font-bold text-slate-900 dark:text-white">${it.name}</td>
         <td class="p-2.5 text-center font-bold text-blue-600 dark:text-cyan-400">${it.qty}</td>
         <td class="p-2.5">${(parseFloat(it.unitPrice) || 0).toLocaleString()} ج</td>
         <td class="p-2.5 font-bold">${itemTot.toLocaleString()} ج</td>
         <td class="p-2.5 text-emerald-600 dark:text-emerald-400 font-bold">${itemPd.toLocaleString()} ج</td>
         <td class="p-2.5 text-rose-600 dark:text-rose-400 font-bold">${Math.max(0, itemTot - itemPd).toLocaleString()} ج</td>
-        <td class="p-2.5 text-center">
-          <button onclick="deleteSupplierItem('${sup.id}', '${it.id}')" class="text-rose-500 hover:text-rose-400"><i class="fa-solid fa-trash-can"></i></button>
+        <td class="p-2.5 text-center whitespace-nowrap">
+          <button onclick="editSupplierItem('${sup.id}', '${it.id}')" class="text-amber-500 hover:text-amber-400 ml-2" title="تعديل بند الفاتورة"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button onclick="deleteSupplierItem('${sup.id}', '${it.id}')" class="text-rose-500 hover:text-rose-400" title="حذف (يتطلب باسورد)"><i class="fa-solid fa-trash-can"></i></button>
         </td>
       </tr>
     `;
@@ -1600,10 +1830,10 @@ function renderSelectedSupplierDetails() {
 
   const grandRemaining = Math.max(0, grandTotal - grandPaid);
   container.innerHTML = `
-    <div class="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl flex justify-between items-center">
+    <div class="bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-2">
       <div>
         <h3 class="text-base font-black text-slate-900 dark:text-white">${sup.name}</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">هاتف: ${sup.phone} | متبقي له: <b class="text-rose-500">${grandRemaining.toLocaleString()} ج</b></p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">هاتف: ${sup.phone} ${sup.address ? '| العنوان: ' + sup.address : ''} | متبقي له: <b class="text-rose-500">${grandRemaining.toLocaleString()} ج</b></p>
       </div>
       <div class="flex gap-2">
         <button onclick="openAddShipmentModal('${sup.id}')" class="px-3 py-1.5 bg-purple-600 text-white rounded-xl text-xs font-bold shadow">
@@ -1625,7 +1855,7 @@ function renderSelectedSupplierDetails() {
             <th class="p-2.5">الإجمالي</th>
             <th class="p-2.5 text-emerald-600">المدفوع</th>
             <th class="p-2.5 text-rose-500">المتبقي</th>
-            <th class="p-2.5 text-center">حذف</th>
+            <th class="p-2.5 text-center">تعديل / حذف</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
@@ -1634,6 +1864,74 @@ function renderSelectedSupplierDetails() {
       </table>
     </div>
   `;
+}
+
+function editSupplierProfile(supId) {
+  requireOwnerAuth(() => {
+    const suppliers = getDetailedSuppliers();
+    const sup = suppliers.find(s => s.id === supId);
+    if (!sup) return;
+    const name = prompt('اسم المورد:', sup.name || '');
+    if (name === null) return;
+    const phone = prompt('رقم هاتف المورد:', sup.phone || '');
+    if (phone === null) return;
+    const address = prompt('عنوان المورد:', sup.address || '');
+    if (address === null) return;
+    if (!name.trim() || !phone.trim()) { alert('اسم المورد ورقم الهاتف مطلوبان.'); return; }
+    sup.name = name.trim(); sup.phone = phone.trim(); sup.address = address.trim();
+    setDetailedSuppliers(suppliers);
+    renderSuppliersTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم تعديل بيانات المورد بنجاح.', 'success');
+  });
+}
+
+function deleteSupplierProfile(supId) {
+  requireOwnerAuth(() => {
+    const suppliers = getDetailedSuppliers();
+    const sup = suppliers.find(s => s.id === supId);
+    if (!sup) return;
+    if ((sup.items || []).length) {
+      alert('لا يمكن حذف المورد لوجود فواتير توريد وأصناف مرتبطة به. يمكنك تعديل بياناته بدلاً من ذلك.');
+      return;
+    }
+    if (!confirm(`تأكيد حذف المورد (${sup.name})؟`)) return;
+    setDetailedSuppliers(suppliers.filter(s => s.id !== supId));
+    if (selectedSupplierId === supId) selectedSupplierId = null;
+    renderSuppliersTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم حذف المورد.', 'success');
+  });
+}
+
+function editSupplierItem(supId, itemId) {
+  requireOwnerAuth(() => {
+    const suppliers = getDetailedSuppliers();
+    const sup = suppliers.find(s => s.id === supId);
+    const item = sup && (sup.items || []).find(it => it.id === itemId);
+    if (!item) return;
+    const name = prompt('اسم الصنف:', item.name || '');
+    if (name === null) return;
+    const barcode = prompt('الباركود:', item.barcode || '');
+    if (barcode === null) return;
+    const qtyText = prompt('الكمية الواردة:', String(item.qty || 1));
+    if (qtyText === null) return;
+    const priceText = prompt('سعر شراء الوحدة:', String(item.unitPrice || 0));
+    if (priceText === null) return;
+    const date = prompt('تاريخ التوريد:', item.date || '');
+    if (date === null) return;
+    const qty = parseInt(qtyText, 10), unitPrice = parseFloat(priceText);
+    if (!name.trim() || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
+      alert('راجع اسم الصنف والكمية وسعر الشراء.'); return;
+    }
+    const paid = parseFloat(item.paid) || 0;
+    const total = qty * unitPrice;
+    if (paid > total) { alert('إجمالي الفاتورة بعد التعديل أقل من المبلغ المدفوع بالفعل. قلل المدفوع أو ارفع الكمية/السعر.'); return; }
+    item.name = name.trim(); item.barcode = barcode.trim(); item.qty = qty;
+    item.unitPrice = unitPrice; item.total = total; item.remaining = total - paid;
+    item.date = date.trim();
+    setDetailedSuppliers(suppliers);
+    renderSuppliersTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم تعديل بند فاتورة التوريد وتحديث المخزن.', 'success');
+  });
 }
 
 function handleCreateSupplierProfile() {
@@ -1647,6 +1945,9 @@ function handleCreateSupplierProfile() {
   suppliers.push(newSup);
   setDetailedSuppliers(suppliers);
   selectedSupplierId = newSup.id;
+  document.getElementById('newSupNameInput').value = '';
+  document.getElementById('newSupPhoneInput').value = '';
+  document.getElementById('newSupAddressInput').value = '';
   closeModal('addNewSupplierProfileModal');
   renderSuppliersTable();
   alert(`تمت إضافة المورد (${name}) بنجاح.`);
@@ -1654,10 +1955,16 @@ function handleCreateSupplierProfile() {
 
 function openAddShipmentModal(supId) {
   selectedSupplierId = supId;
+  const sup = getDetailedSuppliers().find(s => s.id === supId);
+  const nameLbl = document.getElementById('shipmentSupplierName');
+  if (nameLbl) nameLbl.innerText = sup ? sup.name : '--';
+
   currentSupplierShipmentCart = [];
   renderSupplierCartTbody();
   const dateInput = document.getElementById('supplierCartDateInput');
-  if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+  if (dateInput) dateInput.value = getFormattedDateTimeNow().date;
+  const paidInput = document.getElementById('supplierCartPaidInput');
+  if (paidInput) paidInput.value = '0';
   openModal('addSupplierShipmentModal');
 }
 
@@ -1666,7 +1973,7 @@ function addItemToSupplierCart() {
   const barcode = document.getElementById('shipItemBarcodeInput').value.trim();
   const qty = parseInt(document.getElementById('shipItemQtyInput').value) || 1;
   const unitPrice = parseFloat(document.getElementById('shipItemPriceInput').value) || 0;
-  if (!name || unitPrice <= 0) { alert('يرجى إدخال اسم الصنف وسعر الشراء.'); return; }
+  if (!name || unitPrice <= 0 || qty <= 0) { alert('يرجى إدخال اسم الصنف والكمية وسعر الشراء.'); return; }
 
   currentSupplierShipmentCart.push({
     id: 'ITM-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
@@ -1676,6 +1983,7 @@ function addItemToSupplierCart() {
 
   document.getElementById('shipItemNameInput').value = '';
   document.getElementById('shipItemBarcodeInput').value = '';
+  document.getElementById('shipItemQtyInput').value = '1';
   document.getElementById('shipItemPriceInput').value = '';
   renderSupplierCartTbody();
 }
@@ -1711,9 +2019,11 @@ function handleSaveMultiItemSupplierInvoice() {
   const sup = suppliers.find(s => s.id === selectedSupplierId);
   if (!sup) return;
 
-  const date = document.getElementById('supplierCartDateInput').value || new Date().toISOString().split('T')[0];
+  const dt = getFormattedDateTimeNow();
+  const date = document.getElementById('supplierCartDateInput').value || dt.date;
   const paidNow = parseFloat(document.getElementById('supplierCartPaidInput').value) || 0;
   let paidToDistribute = paidNow;
+  const itemsSummary = currentSupplierShipmentCart.map(i => `${i.name} (${i.qty})`).join(' + ');
 
   currentSupplierShipmentCart.forEach(it => {
     let itemPaid = 0;
@@ -1729,6 +2039,9 @@ function handleSaveMultiItemSupplierInvoice() {
   });
 
   setDetailedSuppliers(suppliers);
+
+  logActionToActiveShift('supplier', 'توريد مخزن', `من المورد: ${sup.name} [${itemsSummary}]`, paidNow);
+
   closeModal('addSupplierShipmentModal');
   currentSupplierShipmentCart = [];
   renderSuppliersTable();
@@ -1738,16 +2051,21 @@ function handleSaveMultiItemSupplierInvoice() {
 }
 
 function deleteSupplierItem(supId, itemId) {
-  if (confirm('هل أنت متأكد من حذف هذا الصنف من حساب المورد؟')) {
+  requireOwnerAuth(() => {
     const suppliers = getDetailedSuppliers();
     const sup = suppliers.find(s => s.id === supId);
     if (sup) {
+      const item = (sup.items || []).find(it => it.id === itemId);
+      if (!item) return;
+      if (!confirm(`تأكيد حذف الصنف (${item.name}) من فاتورة المورد؟ سيتم حذفه من رصيد المخزن أيضاً.`)) return;
       sup.items = sup.items.filter(it => it.id !== itemId);
       setDetailedSuppliers(suppliers);
       renderSuppliersTable();
+      renderInventoryTable();
       renderDashboard();
+      showToast('تم حذف الصنف بنجاح', 'success');
     }
-  }
+  });
 }
 
 function paySupplierPrompt(supId) {
@@ -1757,30 +2075,139 @@ function paySupplierPrompt(supId) {
   const amt = prompt(`أدخل المبلغ المسدد للمورد (${sup.name}):`);
   if (amt && !isNaN(amt) && parseFloat(amt) > 0) {
     let toPay = parseFloat(amt);
+    const originalAmt = toPay;
     for (let it of (sup.items || [])) {
       if (toPay <= 0) break;
       const rem = (parseFloat(it.total) || 0) - (parseFloat(it.paid) || 0);
       if (rem > 0) {
         const p = Math.min(rem, toPay);
         it.paid = (parseFloat(it.paid) || 0) + p;
+        it.remaining = Math.max(0, (parseFloat(it.total) || 0) - it.paid);
         toPay -= p;
       }
     }
     setDetailedSuppliers(suppliers);
+    logActionToActiveShift('supplier', 'سداد لمورد', `دفعة للمورد: ${sup.name}`, originalAmt);
     renderSuppliersTable();
     renderDashboard();
     alert('تم تسجيل السداد للمورد بنجاح.');
   }
 }
 
-// تقارير المبيعات السنوية
+// =================== جرد المخزن ===================
+function renderInventoryTable() {
+  const inventory = buildDynamicInventory();
+  const tbody = document.getElementById('inventoryTableBody');
+  if (!tbody) return;
+
+  const q = (document.getElementById('inventorySearchInput')?.value || '').trim().toLowerCase();
+  const filtered = q
+    ? inventory.filter(item =>
+        String(item.name || '').toLowerCase().includes(q) ||
+        String(item.barcode || '').toLowerCase().includes(q) ||
+        String(item.supplierName || '').toLowerCase().includes(q)
+      )
+    : inventory;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500">${inventory.length === 0 ? 'المخزن فارغ حالياً.' : 'لا توجد أصناف مطابقة للبحث.'}</td></tr>`;
+    return;
+  }
+
+  const listToRender = (!q && !showAllInventoryRows) ? filtered.slice(0, 50) : filtered;
+
+  const rowsHtml = listToRender.map(item => {
+    const isOutOfStock = item.currentQty <= 0;
+    const isLow = item.currentQty > 0 && item.currentQty <= 3;
+
+    let qtyBadge = `<span class="font-black text-emerald-600 dark:text-emerald-400 text-base">${item.currentQty}</span>`;
+    if (isOutOfStock) {
+      qtyBadge = `<span class="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-[10px]">نفذ تماماً (0) 🛑</span>`;
+    } else if (isLow) {
+      qtyBadge = `<span class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/25 text-amber-600 dark:text-amber-300 font-extrabold text-[11px] border border-amber-500/40">⚠️ نواقص بالمخزن (${item.currentQty})</span>`;
+    }
+
+    const safeName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    return `
+      <tr>
+        <td class="p-2.5 font-bold text-slate-900 dark:text-white">${item.name}</td>
+        <td class="p-2.5 font-mono text-blue-600 dark:text-cyan-300 text-xs">${item.barcode || '--'}</td>
+        <td class="p-2.5 text-purple-600 dark:text-purple-300 font-semibold">${item.supplierName}</td>
+        <td class="p-2.5 text-center">${qtyBadge}</td>
+        <td class="p-2.5 text-slate-600 dark:text-slate-300">${item.buyPrice.toLocaleString()} ج</td>
+        <td class="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">
+          <input type="number" id="cash_price_input_${item.itemId}" value="${item.cashPrice}" class="w-24 bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg p-1 text-slate-900 dark:text-white text-xs font-bold text-center">
+        </td>
+        <td class="p-2.5 text-center">
+          <div class="flex flex-wrap justify-center gap-1">
+            <button onclick="updateItemSellingPrice('${safeName}', '${item.itemId}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow" title="تعديل سعر البيع">السعر 🔒</button>
+            <button onclick="editInventoryItem('${item.supplierId}', '${item.itemId}')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold" title="تعديل الصنف">تعديل ✏️</button>
+            <button onclick="deleteSupplierItem('${item.supplierId}', '${item.itemId}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold" title="حذف الصنف">حذف 🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  });
+
+  if (!q && !showAllInventoryRows && filtered.length > 50) {
+    rowsHtml.push(`
+      <tr>
+        <td colspan="7" class="p-3 text-center text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/50">
+          يتم عرض أول 50 صنفاً من أصل ${filtered.length} صنف لسرعة الأداء — استخدم البحث أو اضغط «عرض كل الأصناف».
+        </td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rowsHtml.join('');
+}
+
+function editInventoryItem(supId, itemId) {
+  // تعديل الصنف من المخزن يحدّث سجل التوريد الأصلي حتى تظل حسابات المورد صحيحة.
+  editSupplierItem(supId, itemId);
+}
+
+function updateItemSellingPrice(itemName, itemId) {
+  requireOwnerAuth(() => {
+    const input = document.getElementById(`cash_price_input_${itemId}`);
+    if (!input) return;
+    const newPrice = parseFloat(input.value);
+    if (isNaN(newPrice) || newPrice <= 0) { alert('يرجى إدخال سعر بيع كاش صحيح.'); return; }
+    const sellingPrices = getSellingPrices();
+    sellingPrices[itemName] = newPrice;
+    setSellingPrices(sellingPrices);
+    renderInventoryTable();
+    showToast(`تم تحديث سعر البيع الكاش لصنف (${itemName}) إلى ${newPrice.toLocaleString()} ج.م`, 'success');
+  });
+}
+
+function exportInventoryToExcel() {
+  const inventory = buildDynamicInventory();
+  const data = inventory.map(i => ({
+    "اسم الجهاز": i.name,
+    "الباركود": i.barcode,
+    "المورد": i.supplierName,
+    "الكمية الحالية": i.currentQty,
+    "سعر الشراء (ج.م)": i.buyPrice,
+    "سعر الكاش (ج.م)": i.cashPrice,
+    "إجمالي قيمة المخزون": i.currentQty * i.buyPrice
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "جرد المخزن");
+  XLSX.writeFile(wb, `جرد_مخزن_أولاد_العبد_${getFormattedDateTimeNow().date}.xlsx`);
+}
+
+// =================== التقارير السنوية ===================
 function renderAnnualReportsView() {
-  const year = document.getElementById('annualReportYearSelect').value || '2026';
-  const searchTxt = (document.getElementById('annualReportSearchInput').value || '').trim().toLowerCase();
+  const year = document.getElementById('annualReportYearSelect')?.value || '2026';
+  const searchTxt = (document.getElementById('annualReportSearchInput')?.value || '').trim().toLowerCase();
   const sales = getStoredSales();
   const productMap = {};
+  const monthlyTotals = Array(13).fill(0);
+  const monthlyRevenueTotals = Array(13).fill(0);
   let totalRev = 0, totalPcs = 0;
-  const monthTotals = Array(13).fill(0);
 
   sales.forEach(sale => {
     if (!sale.date || !sale.date.startsWith(year)) return;
@@ -1794,22 +2221,45 @@ function renderAnnualReportsView() {
     productMap[rawName].monthly[m] += qty;
     productMap[rawName].totalQty += qty;
     productMap[rawName].totalRevenue += tot;
-    totalRev += tot; totalPcs += qty; monthTotals[m] += qty;
+
+    monthlyTotals[m] += qty;
+    monthlyRevenueTotals[m] += tot;
+    totalRev += tot;
+    totalPcs += qty;
   });
 
-  document.getElementById('annualTotalRevenueVal').innerText = `${totalRev.toLocaleString()} ج.م`;
-  document.getElementById('annualTotalPiecesVal').innerText = `${totalPcs.toLocaleString()} قطعة`;
+  const revEl = document.getElementById('annualTotalRevenueVal');
+  if (revEl) revEl.innerText = `${totalRev.toLocaleString()} ج.م`;
+  const pcsEl = document.getElementById('annualTotalPiecesVal');
+  if (pcsEl) pcsEl.innerText = `${totalPcs.toLocaleString()} قطعة`;
 
   let topProd = '--', maxP = 0;
   Object.values(productMap).forEach(p => { if (p.totalQty > maxP) { maxP = p.totalQty; topProd = `${p.name} (${p.totalQty} قطعة)`; } });
-  document.getElementById('annualTopProductVal').innerText = topProd;
+  const topEl = document.getElementById('annualTopProductVal');
+  if (topEl) topEl.innerText = topProd;
+
+  const monthNames = ['', 'يناير (ش 1)', 'فبراير (ش 2)', 'مارس (ش 3)', 'أبريل (ش 4)', 'مايو (ش 5)', 'يونيو (ش 6)', 'يوليو (ش 7)', 'أغسطس (ش 8)', 'سبتمبر (ش 9)', 'أكتوبر (ش 10)', 'نوفمبر (ش 11)', 'ديسمبر (ش 12)'];
+  let bestMonth = '--', maxMRev = 0;
+  for (let m = 1; m <= 12; m++) {
+    if (monthlyRevenueTotals[m] > maxMRev) {
+      maxMRev = monthlyRevenueTotals[m];
+      bestMonth = `${monthNames[m]} (${monthlyTotals[m]} قطعة)`;
+    }
+  }
+  const bestMEl = document.getElementById('annualBestMonthVal');
+  if (bestMEl) bestMEl.innerText = bestMonth;
 
   const tbody = document.getElementById('annualReportTableBody');
+  const tfoot = document.getElementById('annualReportTableFoot');
   if (!tbody) return;
   tbody.innerHTML = '';
 
   const filtered = Object.values(productMap).filter(p => !searchTxt || p.name.toLowerCase().includes(searchTxt));
-  if (filtered.length === 0) { tbody.innerHTML = `<tr><td colspan="15" class="p-6 text-center text-slate-500">لا توجد مبيعات في سنة ${year}.</td></tr>`; return; }
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="15" class="p-6 text-center text-slate-500">لا توجد مبيعات مسجلة في سنة ${year}.</td></tr>`;
+    if (tfoot) tfoot.innerHTML = '';
+    return;
+  }
 
   filtered.forEach(p => {
     let mHtml = '';
@@ -1823,10 +2273,25 @@ function renderAnnualReportsView() {
       </tr>
     `;
   });
+
+  if (tfoot) {
+    let footCells = '';
+    for (let m = 1; m <= 12; m++) {
+      footCells += `<td class="p-2 text-blue-600 dark:text-cyan-400">${monthlyTotals[m] || 0}</td>`;
+    }
+    tfoot.innerHTML = `
+      <tr>
+        <td class="p-2.5 text-right sticky right-0 bg-slate-100 dark:bg-slate-900">الإجمالي الشهري</td>
+        ${footCells}
+        <td class="p-2.5 text-blue-700 dark:text-cyan-300">${totalPcs}</td>
+        <td class="p-2.5 text-emerald-700 dark:text-emerald-300">${totalRev.toLocaleString()} ج</td>
+      </tr>
+    `;
+  }
 }
 
 function exportAnnualReportToExcel() {
-  const year = document.getElementById('annualReportYearSelect').value || '2026';
+  const year = document.getElementById('annualReportYearSelect')?.value || '2026';
   const sales = getStoredSales();
   const map = {};
   sales.forEach(sale => {
@@ -1845,7 +2310,7 @@ function exportAnnualReportToExcel() {
   XLSX.writeFile(wb, `تقرير_مبيعات_أولاد_العبد_${year}.xlsx`);
 }
 
-// المصاريف
+// =================== المصاريف والدرج والورديات المستقلة ===================
 function renderExpensesTable() {
   const expenses = getStoredExpenses();
   const tbody = document.getElementById('expensesTableBody');
@@ -1856,12 +2321,12 @@ function renderExpensesTable() {
   expenses.forEach(exp => {
     tbody.innerHTML += `
       <tr>
-        <td class="p-2.5 text-slate-500 font-mono">${exp.date}</td>
+        <td class="p-2.5 text-slate-500 font-mono text-xs">${exp.date}</td>
         <td class="p-2.5 font-bold">${exp.title}</td>
         <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[10px] font-bold">${exp.category}</span></td>
         <td class="p-2.5 text-rose-600 dark:text-rose-400 font-black">${(parseFloat(exp.amount) || 0).toLocaleString()} ج.م</td>
         <td class="p-2.5 text-slate-400">${exp.notes || '--'}</td>
-        <td class="p-2.5 text-center"><button onclick="deleteExpense('${exp.id}')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button></td>
+        <td class="p-2.5 text-center"><button onclick="deleteExpense('${exp.id}')" class="text-rose-500" title="حذف (يتطلب باسورد)"><i class="fa-solid fa-trash-can"></i></button></td>
       </tr>
     `;
   });
@@ -1871,36 +2336,348 @@ function handleSaveExpense() {
   const title = document.getElementById('expenseTitleInput').value.trim();
   const amount = parseFloat(document.getElementById('expenseAmountInput').value);
   const category = document.getElementById('expenseCategorySelect').value;
-  const date = document.getElementById('expenseDateInput').value || new Date().toISOString().split('T')[0];
+  const dt = getFormattedDateTimeNow();
+  const dateInput = document.getElementById('expenseDateInput').value;
+  const date = dateInput ? `${dateInput} (${dt.time})` : dt.full;
   const notes = document.getElementById('expenseNotesInput').value.trim();
   if (!title || isNaN(amount) || amount <= 0) { alert('يرجى التحقق من بند ومبلغ المصروف.'); return; }
 
   const expenses = getStoredExpenses();
   expenses.unshift({ id: 'EXP-' + Date.now(), date, title, category, amount, notes });
   setStoredExpenses(expenses);
+
+  logActionToActiveShift('expense', 'مصروف', `${title} (${category})`, amount);
+
   closeModal('addExpenseModal');
   document.getElementById('expenseTitleInput').value = '';
   document.getElementById('expenseAmountInput').value = '';
+  document.getElementById('expenseNotesInput').value = '';
   renderExpensesTable();
   renderDashboard();
   showToast(`تم تسجيل مصروف (${title}) بمبلغ ${amount.toLocaleString()} ج`, 'success');
 }
 
 function deleteExpense(expId) {
-  if (confirm('هل أنت متأكد من حذف هذا المصروف؟')) {
+  requireOwnerAuth(() => {
     let exp = getStoredExpenses().filter(e => e.id !== expId);
     setStoredExpenses(exp);
     renderExpensesTable();
     renderDashboard();
-  }
+    showToast('تم حذف المصروف بنجاح', 'success');
+  });
 }
 
-// واتساب التذكير الدوري
+function openDailyShiftModal() {
+  const activeShift = getActiveShift();
+
+  const shiftSalesCash = activeShift ? (parseFloat(activeShift.directSalesCash) || 0) : 0;
+  const shiftInstCash = activeShift ? (parseFloat(activeShift.installmentsCash) || 0) : 0;
+  const shiftExpenses = activeShift ? (parseFloat(activeShift.expensesDeducted) || 0) : 0;
+  const netDrawerCash = (shiftSalesCash + shiftInstCash) - shiftExpenses;
+
+  const sSales = document.getElementById('shiftTodaySalesCash');
+  if (sSales) sSales.innerText = `${shiftSalesCash.toLocaleString()} ج.م`;
+  const sInst = document.getElementById('shiftTodayInstCash');
+  if (sInst) sInst.innerText = `${shiftInstCash.toLocaleString()} ج.م`;
+  const sExp = document.getElementById('shiftTodayExpenses');
+  if (sExp) sExp.innerText = `${shiftExpenses.toLocaleString()} ج.م`;
+  const sNet = document.getElementById('shiftNetDrawerCash');
+  if (sNet) sNet.innerText = `${netDrawerCash.toLocaleString()} ج.م`;
+
+  const logs = (activeShift && Array.isArray(activeShift.logs)) ? activeShift.logs : [];
+  const countEl = document.getElementById('activeShiftLogsCount');
+  if (countEl) countEl.innerText = logs.length;
+
+  const logsBox = document.getElementById('activeShiftLogsPreview');
+  if (logsBox) {
+    if (!activeShift || activeShift.status !== 'open') {
+      logsBox.innerHTML = `<p class="text-center text-amber-500 font-bold py-2">لا توجد وردية مفعلة حالياً! اضغط "تفعيل وردية جديدة" للبدء من الصفر.</p>`;
+    } else if (logs.length === 0) {
+      logsBox.innerHTML = `<p class="text-center text-slate-400 py-2">الوردية مفعلة (${activeShift.openedAt}) ولم يتم تسجيل حركات فيها بعد.</p>`;
+    } else {
+      logsBox.innerHTML = logs.map(l => `
+        <div class="flex justify-between items-center p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div>
+            <span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-cyan-400 font-bold text-[10px] ml-1">${l.type}</span>
+            <span class="text-slate-700 dark:text-slate-300 font-semibold">${l.desc}</span>
+            <span class="text-[10px] text-slate-400 block">${l.time}</span>
+          </div>
+          <b class="text-emerald-600 dark:text-emerald-400 font-bold">${l.amount > 0 ? l.amount.toLocaleString() + ' ج' : '--'}</b>
+        </div>
+      `).join('');
+    }
+  }
+
+  openModal('dailyShiftModal');
+}
+
+function closeDailyShiftAndArchive() {
+  const activeShift = getActiveShift();
+  if (!activeShift || activeShift.status !== 'open') {
+    alert('عفواً! لا توجد وردية مفعلة حالياً لإغلاقها. اضغط على زر "تفعيل وردية جديدة" أولاً.');
+    return;
+  }
+
+  const dt = getFormattedDateTimeNow();
+  const archive = getStoredShiftsArchive();
+
+  const shiftSalesCash = parseFloat(activeShift.directSalesCash) || 0;
+  const shiftInstCash = parseFloat(activeShift.installmentsCash) || 0;
+  const shiftExpenses = parseFloat(activeShift.expensesDeducted) || 0;
+  const netDrawerCash = (shiftSalesCash + shiftInstCash) - shiftExpenses;
+
+  const shiftRecord = {
+    id: activeShift.id || ('SHIFT-' + (archive.length + 1)),
+    date: dt.date,
+    time: dt.time,
+    openedAt: activeShift.openedAt || dt.full,
+    fullDateTime: `من ${activeShift.openedAt || dt.full} إلى ${dt.full}`,
+    directSalesCash: shiftSalesCash,
+    installmentsCash: shiftInstCash,
+    expensesDeducted: shiftExpenses,
+    netDrawerCash: netDrawerCash,
+    logs: Array.isArray(activeShift.logs) ? activeShift.logs : []
+  };
+
+  archive.unshift(shiftRecord);
+  setStoredShiftsArchive(archive);
+
+  localStorage.removeItem(STORAGE_KEY_ACTIVE_SHIFT);
+  updateShiftButtonUI();
+
+  if (typeof exportCurrentDatabaseToExcel === 'function') exportCurrentDatabaseToExcel(false);
+  closeModal('dailyShiftModal');
+  renderShiftsArchive();
+  showToast(`تم إغلاق الوردية وحفظها بالأرشيف بصافي (${netDrawerCash.toLocaleString()} ج.م) - الوردية القادمة ستبدأ من 0 ج`, 'success');
+}
+
+function renderShiftsArchive() {
+  const archive = getStoredShiftsArchive();
+  const tbody = document.getElementById('shiftsArchiveTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  let totalNet = 0, totalExp = 0;
+  archive.forEach(s => {
+    totalNet += (parseFloat(s.netDrawerCash) || 0);
+    totalExp += (parseFloat(s.expensesDeducted) || 0);
+  });
+
+  const elNet = document.getElementById('archiveTotalNetCash');
+  if (elNet) elNet.innerText = `${totalNet.toLocaleString()} ج.م`;
+  const elCount = document.getElementById('archiveTotalShiftsCount');
+  if (elCount) elCount.innerText = `${archive.length} وردية`;
+  const elExp = document.getElementById('archiveTotalExpensesDeducted');
+  if (elExp) elExp.innerText = `${totalExp.toLocaleString()} ج.م`;
+
+  if (archive.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">لا يوجد تقفيلات وردية مسجلة بعد.</td></tr>`;
+    return;
+  }
+
+  archive.forEach(s => {
+    const logsCount = (s.logs && s.logs.length) ? s.logs.length : 0;
+    tbody.innerHTML += `
+      <tr>
+        <td class="p-2.5 font-bold font-mono text-blue-600 dark:text-cyan-400">#${s.id}</td>
+        <td class="p-2.5 text-slate-800 dark:text-slate-200 text-[11px]">${s.fullDateTime}</td>
+        <td class="p-2.5 font-bold text-emerald-600">${s.directSalesCash.toLocaleString()} ج</td>
+        <td class="p-2.5 font-bold text-blue-600 dark:text-cyan-400">${s.installmentsCash.toLocaleString()} ج</td>
+        <td class="p-2.5 font-bold text-rose-600">-${s.expensesDeducted.toLocaleString()} ج</td>
+        <td class="p-2.5 font-black text-emerald-600 dark:text-emerald-400 text-sm">${s.netDrawerCash.toLocaleString()} ج.م</td>
+        <td class="p-2.5 text-center space-x-1 space-x-reverse">
+          <button onclick="viewArchivedShiftLogs('${s.id}')" class="px-2.5 py-1 bg-blue-100 dark:bg-blue-600/20 text-blue-700 dark:text-cyan-400 rounded-lg text-xs font-bold">السجل (${logsCount}) 📋</button>
+          <button onclick="printArchivedShiftReport('${s.id}')" class="px-2.5 py-1 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white rounded-lg text-xs font-bold shadow">طباعة 🖨️</button>
+          <button onclick="deleteArchivedShift('${s.id}')" class="px-2 py-1 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-800 rounded-lg text-xs font-bold hover:bg-rose-600 hover:text-white transition" title="حذف (يتطلب باسورد)"><i class="fa-solid fa-trash-can"></i></button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+function viewArchivedShiftLogs(shiftId) {
+  const archive = getStoredShiftsArchive();
+  const s = archive.find(x => x.id === shiftId);
+  if (!s) return;
+
+  const idEl = document.getElementById('vslShiftIdLabel');
+  if (idEl) idEl.innerText = `#${s.id}`;
+  const metaEl = document.getElementById('vslShiftMetaLabel');
+  if (metaEl) metaEl.innerText = `الفترة: ${s.fullDateTime} | الصافي بالدرج: ${s.netDrawerCash.toLocaleString()} ج.م`;
+
+  const tbody = document.getElementById('vslShiftLogsTbody');
+  if (tbody) {
+    const logs = Array.isArray(s.logs) ? s.logs : [];
+    if (logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="p-5 text-center text-slate-400">لا توجد تفاصيل حركات مسجلة لهذه الوردية.</td></tr>`;
+    } else {
+      tbody.innerHTML = logs.map(l => `
+        <tr>
+          <td class="p-2.5 font-mono text-slate-400">${l.time}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-cyan-400 font-bold text-[10px]">${l.type}</span></td>
+          <td class="p-2.5 font-semibold">${l.desc}</td>
+          <td class="p-2.5 font-bold text-emerald-600 dark:text-emerald-400">${l.amount > 0 ? l.amount.toLocaleString() + ' ج.م' : '--'}</td>
+        </tr>
+      `).join('');
+    }
+  }
+  openModal('viewShiftLogsModal');
+}
+
+function deleteArchivedShift(shiftId) {
+  requireOwnerAuth(() => {
+    let archive = getStoredShiftsArchive().filter(s => s.id !== shiftId);
+    setStoredShiftsArchive(archive);
+    renderShiftsArchive();
+    showToast('تم حذف الوردية بنجاح', 'success');
+  });
+}
+
+function exportShiftsArchiveToExcel() {
+  const archive = getStoredShiftsArchive();
+  const data = archive.map(s => ({
+    "رقم الوردية": s.id,
+    "الفترة والتاريخ": s.fullDateTime,
+    "كاش المبيعات المباشرة": s.directSalesCash,
+    "أقساط محصلة": s.installmentsCash,
+    "المصاريف المخصومة": s.expensesDeducted,
+    "الصافي الفعلي بالدرج": s.netDrawerCash,
+    "عدد الحركات المسجلة": (s.logs && s.logs.length) ? s.logs.length : 0
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "أرشيف تقفيلات الوردية");
+  XLSX.writeFile(wb, `أرشيف_ورديات_أولاد_العبد_${getFormattedDateTimeNow().date}.xlsx`);
+}
+
+function printDailyShiftReport() {
+  const dt = getFormattedDateTimeNow();
+  const activeShift = getActiveShift();
+  const sSales = document.getElementById('shiftTodaySalesCash')?.innerText || '0 ج.م';
+  const sInst = document.getElementById('shiftTodayInstCash')?.innerText || '0 ج.م';
+  const sExp = document.getElementById('shiftTodayExpenses')?.innerText || '0 ج.م';
+  const sNet = document.getElementById('shiftNetDrawerCash')?.innerText || '0 ج.م';
+
+  const html = `
+    <div style="text-align: center; font-size: 13px; line-height: 1.6; direction: rtl; font-family: 'Cairo', sans-serif;">
+      <h2 style="margin: 0; font-size: 16px; font-weight: bold;">معرض أولاد العبد</h2>
+      <p style="margin: 2px 0; font-size: 12px; font-weight: bold;">تقرير تقفيل الوردية (${activeShift ? activeShift.id : 'الحالية'})</p>
+      <p style="margin: 2px 0; font-size: 10px; color: #555;">الفتح: ${activeShift ? activeShift.openedAt : dt.full}</p>
+      <p style="margin: 2px 0; font-size: 10px; color: #555;">التقفيل: ${dt.full}</p>
+      <div style="border-bottom: 1px dashed #000; margin: 8px 0;"></div>
+      <table style="width: 100%; font-size: 12px; text-align: right; border-collapse: collapse;">
+        <tr><td style="padding: 5px 0;">مبيعات كاش الوردية:</td><td style="text-align: left; font-weight: bold;">${sSales}</td></tr>
+        <tr><td style="padding: 5px 0;">أقساط محصلة بالوردية:</td><td style="text-align: left; font-weight: bold;">${sInst}</td></tr>
+        <tr><td style="padding: 5px 0;">مصاريف ونولون خارج:</td><td style="text-align: left; font-weight: bold; color: #dc2626;">-${sExp}</td></tr>
+      </table>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="text-align: right; font-size: 14px; font-weight: bold;">
+        <span>الصافي بالدرج: </span>
+        <span style="float: left; font-size: 15px;">${sNet}</span>
+      </div>
+      <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+      <p style="font-size: 10px; margin: 4px 0;">توقيع المسؤول: ....................</p>
+    </div>
+  `;
+  windowPrintReceiptHTML(html);
+}
+
+function printArchivedShiftReport(shiftId) {
+  const archive = getStoredShiftsArchive();
+  const s = archive.find(x => x.id === shiftId);
+  if (!s) return;
+
+  const html = `
+    <div style="text-align: center; font-size: 13px; line-height: 1.6; direction: rtl; font-family: 'Cairo', sans-serif;">
+      <h2 style="margin: 0; font-size: 16px; font-weight: bold;">معرض أولاد العبد</h2>
+      <p style="margin: 2px 0; font-size: 12px; font-weight: bold;">إيصال وردية مؤرشفة #${s.id}</p>
+      <p style="margin: 2px 0; font-size: 10px; color: #555;">${s.fullDateTime}</p>
+      <div style="border-bottom: 1px dashed #000; margin: 8px 0;"></div>
+      <table style="width: 100%; font-size: 12px; text-align: right; border-collapse: collapse;">
+        <tr><td style="padding: 4px 0;">كاش مبيعات مباشرة:</td><td style="text-align: left; font-weight: bold;">${s.directSalesCash.toLocaleString()} ج</td></tr>
+        <tr><td style="padding: 4px 0;">أقساط محصلة:</td><td style="text-align: left; font-weight: bold;">${s.installmentsCash.toLocaleString()} ج</td></tr>
+        <tr><td style="padding: 4px 0;">مصاريف مخصومة:</td><td style="text-align: left; font-weight: bold; color: #dc2626;">-${s.expensesDeducted.toLocaleString()} ج</td></tr>
+      </table>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="text-align: right; font-size: 14px; font-weight: bold;">
+        <span>الصافي المقفل: </span>
+        <span style="float: left; font-size: 15px;">${s.netDrawerCash.toLocaleString()} ج.م</span>
+      </div>
+      <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+    </div>
+  `;
+  windowPrintReceiptHTML(html);
+}
+
+// =================== الطباعة الحرارية ===================
+function windowPrintReceiptHTML(contentHtml) {
+  const printArea = document.getElementById('printableReceiptArea');
+  if (!printArea) return;
+  printArea.innerHTML = contentHtml;
+  printArea.classList.remove('hidden');
+  window.print();
+  setTimeout(() => {
+    printArea.classList.add('hidden');
+    printArea.innerHTML = '';
+  }, 1000);
+}
+
+function printCurrentViewedSaleInvoice() {
+  if (!currentViewedSaleIdForPrint) return;
+  const sales = getStoredSales();
+  const sale = sales.find(s => s.id === currentViewedSaleIdForPrint);
+  if (!sale) return;
+
+  const items = parseItemsFromRecord(sale);
+  const rows = items.map(it => `
+    <tr>
+      <td style="border-bottom: 1px dashed #ccc; padding: 4px 0;">${it.name}<br><small>SN: ${it.serial || '--'}</small></td>
+      <td style="border-bottom: 1px dashed #ccc; padding: 4px 0; text-align: center;">${it.qty}</td>
+      <td style="border-bottom: 1px dashed #ccc; padding: 4px 0; text-align: left;">${it.total.toLocaleString()} ج</td>
+    </tr>
+  `).join('');
+
+  const html = `
+    <div style="text-align: center; font-size: 13px; line-height: 1.5; direction: rtl;">
+      <h2 style="margin: 0; font-size: 16px; font-weight: bold;">معرض أولاد العبد</h2>
+      <p style="margin: 2px 0; font-size: 11px;">للأجهزة الكهربائية والمنزلية</p>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="text-align: right; font-size: 11px;">
+        <p style="margin: 2px 0;"><b>رقم الفاتورة:</b> #${sale.id}</p>
+        <p style="margin: 2px 0;"><b>التاريخ والوقت:</b> ${sale.date}</p>
+        <p style="margin: 2px 0;"><b>العميل:</b> ${sale.customerName}</p>
+        <p style="margin: 2px 0;"><b>الهاتف:</b> ${sale.customerPhone}</p>
+        <p style="margin: 2px 0;"><b>نظام البيع:</b> ${sale.type}</p>
+      </div>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <table style="width: 100%; font-size: 11px; text-align: right; border-collapse: collapse;">
+        <thead>
+          <tr style="border-bottom: 1px solid #000;">
+            <th>الصنف</th>
+            <th style="text-align: center;">العدد</th>
+            <th style="text-align: left;">الإجمالي</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="border-bottom: 1px solid #000; margin: 8px 0;"></div>
+      <div style="text-align: left; font-size: 13px; font-weight: bold;">
+        <p style="margin: 3px 0;">الإجمالي: ${sale.totalPrice.toLocaleString()} ج.م</p>
+        <p style="margin: 3px 0; color: #16a34a;">المدفوع: ${sale.paidImmediately.toLocaleString()} ج.م</p>
+      </div>
+      <div style="border-bottom: 1px dashed #666; margin: 10px 0;"></div>
+      <p style="font-size: 10px; margin: 4px 0;">شكراً لتعاملكم مع معرض أولاد العبد 🌸</p>
+    </div>
+  `;
+  windowPrintReceiptHTML(html);
+}
+
+// =================== قوالب الواتساب ودليل العملاء والحملة الجماعية ===================
 function openChooseWhatsAppModal(contractId) {
-  const contracts = getStoredContracts();
-  currentContractForWhatsApp = contracts.find(x => x.id === contractId);
+  currentContractForWhatsApp = getStoredContracts().find(x => x.id === contractId);
   if (!currentContractForWhatsApp) return;
-  document.getElementById('waModalCustomerName').innerText = currentContractForWhatsApp.customerName;
+  const nameEl = document.getElementById('waModalCustomerName');
+  if (nameEl) nameEl.innerText = currentContractForWhatsApp.customerName;
   openModal('chooseWhatsAppTemplateModal');
 }
 
@@ -1908,214 +2685,10 @@ function executeSendWhatsAppTemplate(type) {
   if (!currentContractForWhatsApp) return;
   const c = currentContractForWhatsApp;
   const cleanPhone = (c.customerPhone || '').toString().replace(/[^0-9]/g, '');
-  let msg = '';
-  if (type === 'friendly') {
-    msg = `تحية طيبة أستاذ ${c.customerName} من معرض أولاد العبد للأجهزة الكهربائية 🌸\nنود تذكير سيادتكم بميعاد القسط القادم لفاتورة (${c.deviceName}).\nالمتبقي الإجمالي: ${(c.remainingAmount || 0).toLocaleString()} ج.م.\nشاكرين لتعاملكم الراقي معنا 🤝`;
-  } else if (type === 'formal') {
-    msg = `إشعار استحقاق قسط ⚠️\nالسيد / ${c.customerName} المحترم (كود: #${c.clientCode || 1})\nيرجى التكرم بسداد القسط المستحق طرفكم لمعرض أولاد العبد للأجهزة الكهربائية عن (${c.deviceName}).\nالمتبقي الإجمالي: ${(c.remainingAmount || 0).toLocaleString()} ج.م.`;
-  } else {
-    msg = `🛑 إنذار نهائي بالسداد\nإلى السيد / ${c.customerName} والضامن (${c.guarantorName || ''})\nنظراً لتأخركم في سداد الأقساط المستحقة لمعرض أولاد العبد، يرجى التوجه لمقر المعرض خلال 48 ساعة لتسوية المديونية (${(c.remainingAmount || 0).toLocaleString()} ج) تفادياً للإجراءات القانونية.`;
-  }
-  closeModal('chooseWhatsAppTemplateModal');
-  window.open(`https://wa.me/2${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
-}
 
-// ماسح الكاميرا
-function openBarcodeScanner(targetMode) {
-  currentTargetInputIdForScanner = targetMode;
-  openModal('barcodeScannerModal');
-  const config = { fps: 15, qrbox: { width: 250, height: 160 } };
-  html5QrCodeScannerInstance = new Html5Qrcode("barcode-scanner-box");
-  html5QrCodeScannerInstance.start({ facingMode: "environment" }, config, (decoded) => {
-    closeBarcodeScanner();
-    if (currentTargetInputIdForScanner === 'home_inquiry') {
-      executeDeviceInquiryByBarcode(decoded.trim());
-    } else {
-      const inEl = document.getElementById(currentTargetInputIdForScanner);
-      if (inEl) inEl.value = decoded.trim();
-    }
-  }, () => {}).catch(() => { alert("تعذر فتح الكاميرا."); closeBarcodeScanner(); });
-}
+  const paidCount = (c.installments || []).filter(i => i.status === 'مدفوع بالكامل').length;
+  const nextDueInst = (c.installments || []).find(i => i.status !== 'مدفوع بالكامل');
 
-function closeBarcodeScanner() {
-  if (html5QrCodeScannerInstance) {
-    html5QrCodeScannerInstance.stop().then(() => { html5QrCodeScannerInstance.clear(); html5QrCodeScannerInstance = null; }).catch(() => { html5QrCodeScannerInstance = null; });
-  }
-  closeModal('barcodeScannerModal');
-}
-
-function executeDeviceInquiryByBarcode(barcode) {
-  const inventory = buildDynamicInventory();
-  const item = inventory.find(i => (i.barcode && i.barcode.toLowerCase() === barcode.toLowerCase()) || (i.name && i.name.toLowerCase().includes(barcode.toLowerCase())));
-  const content = document.getElementById('deviceInquiryResultContent');
-  if (!content) return;
-
-  if (!item) {
-    lastInquiredDeviceObject = null;
-    content.innerHTML = `<div class="p-4 bg-rose-500/10 text-rose-500 rounded-2xl text-center text-xs">الصنف غير مسجل بالمخزن!</div>`;
-  } else {
-    lastInquiredDeviceObject = item;
-    content.innerHTML = `
-      <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl space-y-2 text-xs">
-        <h4 class="font-bold text-slate-900 dark:text-white">${item.name}</h4>
-        <p>المورد: ${item.supplierName} | باركود: ${item.barcode}</p>
-        <p>الرصيد المتاح: <b class="text-blue-600 dark:text-cyan-400">${item.currentQty} قطع</b></p>
-        <p>سعر الكاش: <b class="text-emerald-600 dark:text-emerald-400">${item.cashPrice.toLocaleString()} ج</b></p>
-      </div>
-    `;
-  }
-  openModal('deviceInquiryModal');
-}
-
-function proceedToSellInquiredDevice() {
-  if (!lastInquiredDeviceObject) return;
-  closeModal('deviceInquiryModal');
-  openModal('newSaleModal');
-  applyDeviceFromStock(lastInquiredDeviceObject.itemId);
-}
-
-// ==========================================
-// 1. نظام إيصالات الأمانة وتوثيقها
-// ==========================================
-function getStoredNotes() {
-  try { const d = localStorage.getItem('elabd_promissory_notes'); if (d) return JSON.parse(d); } catch(e){} return {};
-}
-function setStoredNotes(data) {
-  localStorage.setItem('elabd_promissory_notes', JSON.stringify(data));
-}
-
-function updatePromissoryNoteInfo(contractId) {
-  const notes = getStoredNotes();
-  const current = notes[contractId] || { noteNumber: '', folderLocation: '' };
-  
-  const noteNum = prompt('أدخل رقم إيصال الأمانة / الشيك:', current.noteNumber);
-  if (noteNum === null) return;
-  const folderLoc = prompt('أين تم حفظ الإيصال؟ (مثال: دوسيه A بالخزينة):', current.folderLocation);
-  if (folderLoc === null) return;
-
-  notes[contractId] = { noteNumber: noteNum.trim(), folderLocation: folderLoc.trim() };
-  setStoredNotes(notes);
-  alert('تم حفظ وتوثيق بيانات إيصال الأمانة بنجاح.');
-  if (activeCustomerPhoneForProfile) openCustomerProfileModal(activeCustomerPhoneForProfile, contractId);
-}
-
-// ==========================================
-// 2. نظام حجز الأجهزة والعربون
-// ==========================================
-function getStoredBookings() {
-  try { const d = localStorage.getItem('elabd_device_bookings'); if (d) return JSON.parse(d); } catch(e){} return [];
-}
-function setStoredBookings(d) {
-  localStorage.setItem('elabd_device_bookings', JSON.stringify(d));
-}
-
-function openBookingModal() {
-  const inv = buildDynamicInventory();
-  const select = document.getElementById('bookDeviceSelect');
-  if (select) {
-    select.innerHTML = inv.filter(i => i.currentQty > 0).map(i => `
-      <option value="${i.itemId}">${i.name} (المتاح: ${i.currentQty} - السعر: ${i.cashPrice.toLocaleString()} ج)</option>
-    `).join('');
-  }
-  const dateIn = document.getElementById('bookDateInput');
-  if (dateIn) dateIn.value = new Date().toISOString().split('T')[0];
-  openModal('bookingDeviceModal');
-}
-
-function handleSaveBooking() {
-  const customerName = document.getElementById('bookCustomerName').value.trim();
-  const customerPhone = document.getElementById('bookCustomerPhone').value.trim();
-  const itemId = document.getElementById('bookDeviceSelect').value;
-  const deposit = parseFloat(document.getElementById('bookDepositAmount').value) || 0;
-  const date = document.getElementById('bookDateInput').value;
-  const notes = document.getElementById('bookNotes').value.trim();
-
-  if (!customerName || !customerPhone || deposit <= 0 || !itemId) {
-    alert('يرجى ملء جميع الحقول وتحديد مبلغ العربون.');
-    return;
-  }
-
-  const inventory = buildDynamicInventory();
-  const item = inventory.find(i => i.itemId === itemId);
-  if (!item) return;
-
-  const bookings = getStoredBookings();
-  bookings.unshift({
-    id: 'BK-' + Date.now(),
-    customerName,
-    customerPhone,
-    itemId: item.itemId,
-    itemName: item.name,
-    cashPrice: item.cashPrice,
-    deposit,
-    date,
-    notes,
-    status: 'ساري'
-  });
-  setStoredBookings(bookings);
-
-  closeModal('bookingDeviceModal');
-  alert(`تم حجز الجهاز للعميل (${customerName}) واستلام عربون ${deposit.toLocaleString()} ج.م.`);
-  renderDashboard();
-}
-
-// ==========================================
-// 3. نظام المرتجع والاستبدال
-// ==========================================
-let currentReturnSaleId = null;
-
-function openReturnItemModal(saleId) {
-  const sales = getStoredSales();
-  const sale = sales.find(s => s.id === saleId);
-  if (!sale) return;
-
-  currentReturnSaleId = saleId;
-  document.getElementById('returnModalInvoiceId').innerText = `#${sale.id}`;
-  document.getElementById('returnModalCustomerName').innerText = sale.customerName;
-  document.getElementById('returnModalDeviceName').innerText = sale.deviceName;
-  document.getElementById('returnRefundAmount').value = sale.paidImmediately || sale.totalPrice;
-
-  openModal('returnItemModal');
-}
-
-function confirmReturnProcess() {
-  if (!currentReturnSaleId) return;
-  const refundAmount = parseFloat(document.getElementById('returnRefundAmount').value) || 0;
-  const reason = document.getElementById('returnReasonInput').value.trim() || 'مرتجع عادي';
-
-  const sales = getStoredSales();
-  const saleIndex = sales.findIndex(s => s.id === currentReturnSaleId);
-  if (saleIndex === -1) return;
-  const sale = sales[saleIndex];
-
-  // إذا كان مربوطاً بعقد تقسيط يتم إلغاء أو تسوية العقد
-  if (sale.contractId) {
-    let contracts = getStoredContracts().filter(c => c.id !== sale.contractId);
-    setStoredContracts(contracts);
-  }
-
-  // حذف الفاتورة أو وضع علامة مرتجع
-  sales.splice(saleIndex, 1);
-  setStoredSales(sales);
-
-  // تسجيل المبلغ المردود كمصروف/خارج من الخزينة لضبط الدرج
-  if (refundAmount > 0) {
-    const expenses = getStoredExpenses();
-    expenses.unshift({
-      id: 'EXP-RET-' + Date.now(),
-      date: new Date().toISOString().split('T')[0],
-      title: `مرتجع جهاز: ${sale.deviceName} (فاتورة #${sale.id})`,
-      category: 'صيانة وهوالك',
-      amount: refundAmount,
-      notes: reason
-    });
-    setStoredExpenses(expenses);
-  }
-
-  closeModal('returnItemModal');
-  alert('تم تسجيل المرتجع بنجاح وعاد الجهاز تلقائياً إلى رصيد المخزن.');
-  renderDashboard();
-  renderInventoryTable();
-  renderSalesTable();
-  renderInstallmentsTable();
-}
+  const instRequiredAmount = nextDueInst ? (nextDueInst.amount - (nextDueInst.paidActual || 0)) : (c.monthlyAmount || 0);
+  const instNumber = nextDueInst ? nextDueInst.number : (paidCount + 1);
+  const instDueDate = nextDueInst ? nextDueIn
