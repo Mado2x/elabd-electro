@@ -63,7 +63,7 @@ function exportCurrentDatabaseToExcel(downloadTriggeredByUser = false) {
     })), ['معرف المصروف','التاريخ','بند المصروف','التصنيف','المبلغ (ج.م)','ملاحظات']);
 
     XLSX.writeFile(wb, `معرض_أولاد_العبد_قاعدة_بيانات_${localDateString()}.xlsx`);
-    if (downloadTriggeredByUser) { 
+    if (downloadTriggeredByUser) {
       if (typeof showToast === 'function') showToast('تم تصدير قاعدة البيانات إلى Excel بنجاح.', 'success');
       else alert('تم تصدير قاعدة البيانات إلى Excel بنجاح.');
     }
@@ -218,6 +218,9 @@ const INITIAL_STOCK_SEED = [{"n":"F13 تلفون اوبو رينو","s":1,"c":12
   try {
     const suppliersKey = 'elabd_clean_suppliers_v6';
     const pricesKey = 'elabd_clean_prices_v6';
+    const seedFlagKey = 'elabd_seed_done_v6';
+    if (localStorage.getItem(seedFlagKey) === '1') return;
+
     const existingSuppliers = JSON.parse(localStorage.getItem(suppliersKey) || '[]');
     
     // يتم الحقن فقط إذا كان المخزن خالياً (عند أول فتح أو بعد التصفير)
@@ -252,6 +255,7 @@ const INITIAL_STOCK_SEED = [{"n":"F13 تلفون اوبو رينو","s":1,"c":12
       localStorage.setItem(suppliersKey, JSON.stringify(openingSupplier));
       localStorage.setItem(pricesKey, JSON.stringify(pricesObj));
     }
+    localStorage.setItem(seedFlagKey, '1');
   } catch (e) {
     console.error('Seed Error:', e);
   }
