@@ -267,13 +267,13 @@ function getFormattedDateTimeNow() {
 }
 
 function getDetailedSuppliers() { try { const d = localStorage.getItem(STORAGE_KEY_DETAILED_SUPPLIERS); if (d) return JSON.parse(d); } catch (e) {} return []; }
-function setDetailedSuppliers(d) { localStorage.setItem(STORAGE_KEY_DETAILED_SUPPLIERS, JSON.stringify(d)); }
+function setDetailedSuppliers(d) { localStorage.setItem(STORAGE_KEY_DETAILED_SUPPLIERS, JSON.stringify(d)); invalidateInventoryCache(); }
 function getSellingPrices() { try { const d = localStorage.getItem(STORAGE_KEY_SELLING_PRICES); if (d) return JSON.parse(d); } catch (e) {} return {}; }
-function setSellingPrices(d) { localStorage.setItem(STORAGE_KEY_SELLING_PRICES, JSON.stringify(d)); }
+function setSellingPrices(d) { localStorage.setItem(STORAGE_KEY_SELLING_PRICES, JSON.stringify(d)); invalidateInventoryCache(); }
 function getStoredContracts() { try { const d = localStorage.getItem(STORAGE_KEY_CONTRACTS); if (d) return JSON.parse(d); } catch (e) {} return []; }
 function setStoredContracts(d) { localStorage.setItem(STORAGE_KEY_CONTRACTS, JSON.stringify(d)); }
 function getStoredSales() { try { const d = localStorage.getItem(STORAGE_KEY_SALES); if (d) return JSON.parse(d); } catch (e) {} return []; }
-function setStoredSales(d) { localStorage.setItem(STORAGE_KEY_SALES, JSON.stringify(d)); }
+function setStoredSales(d) { localStorage.setItem(STORAGE_KEY_SALES, JSON.stringify(d)); invalidateInventoryCache(); }
 function getStoredExpenses() { try { const d = localStorage.getItem(STORAGE_KEY_EXPENSES); if (d) return JSON.parse(d); } catch (e) {} return []; }
 function setStoredExpenses(d) { localStorage.setItem(STORAGE_KEY_EXPENSES, JSON.stringify(d)); }
 function getStoredShiftsArchive() { try { const d = localStorage.getItem(STORAGE_KEY_SHIFTS_ARCHIVE); if (d) return JSON.parse(d); } catch (e) {} return []; }
@@ -290,7 +290,31 @@ function calculateTotalExpenses() {
   return getStoredExpenses().reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
 }
 
+let cachedInventoryResult = null;
+let cachedInventoryKey = '';
+let showAllInventoryRows = false;
+
+function invalidateInventoryCache() {
+  cachedInventoryResult = null;
+  cachedInventoryKey = '';
+}
+
+function toggleShowAllInventory() {
+  showAllInventoryRows = !showAllInventoryRows;
+  const btn = document.getElementById('toggleAllInventoryBtn');
+  if (btn) btn.innerText = showAllInventoryRows ? 'عرض أول 50 صنفاً' : 'عرض كل الأصناف';
+  renderInventoryTable();
+}
+
 function buildDynamicInventory() {
+  const rawSup = localStorage.getItem(STORAGE_KEY_DETAILED_SUPPLIERS) || '';
+  const rawSales = localStorage.getItem(STORAGE_KEY_SALES) || '';
+  const rawPrices = localStorage.getItem(STORAGE_KEY_SELLING_PRICES) || '';
+  const currentKey = `${rawSup.length}:${rawSales.length}:${rawPrices.length}:${rawSup.slice(0, 64)}:${rawSales.slice(0, 64)}:${rawPrices.slice(0, 64)}`;
+  if (cachedInventoryResult && cachedInventoryKey === currentKey) {
+    return cachedInventoryResult;
+  }
+
   const suppliers = getDetailedSuppliers();
   const sales = getStoredSales();
   const sellingPrices = getSellingPrices();
@@ -340,7 +364,9 @@ function buildDynamicInventory() {
     });
   });
 
-  return Object.values(inventoryMap);
+  cachedInventoryResult = Object.values(inventoryMap);
+  cachedInventoryKey = currentKey;
+  return cachedInventoryResult;
 }
 
 function parseItemsFromRecord(record) {
@@ -1124,10 +1150,10 @@ function handleDeviceSearchInput(term) {
     return;
   }
 
-  let html = '';
-  matches.forEach(item => {
+  const limitedMatches = matches.slice(0, 25);
+  const rowsHtml = limitedMatches.map(item => {
     const isOut = item.currentQty <= 0;
-    html += `
+    return `
       <div onclick="applyDeviceFromStock('${item.itemId}')" class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-b border-slate-200 dark:border-slate-800 last:border-0 flex justify-between items-center transition">
         <div>
           <b class="text-xs text-slate-900 dark:text-white block">${item.name}</b>
@@ -1140,7 +1166,10 @@ function handleDeviceSearchInput(term) {
       </div>
     `;
   });
-  dropdown.innerHTML = html;
+  if (matches.length > 25) {
+    rowsHtml.push(`<div class="p-2 text-center text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900">يتم عرض أول 25 نتيجة من أصل ${matches.length} — اكتب اسم الجهاز لتضييق البحث</div>`);
+  }
+  dropdown.innerHTML = rowsHtml.join('');
   dropdown.classList.remove('hidden');
 }
 
@@ -1936,14 +1965,24 @@ function renderInventoryTable() {
   const inventory = buildDynamicInventory();
   const tbody = document.getElementById('inventoryTableBody');
   if (!tbody) return;
-  tbody.innerHTML = '';
 
-  if (inventory.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500">المخزن فارغ حالياً.</td></tr>`;
+  const q = (document.getElementById('inventorySearchInput')?.value || '').trim().toLowerCase();
+  const filtered = q
+    ? inventory.filter(item =>
+        String(item.name || '').toLowerCase().includes(q) ||
+        String(item.barcode || '').toLowerCase().includes(q) ||
+        String(item.supplierName || '').toLowerCase().includes(q)
+      )
+    : inventory;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500">${inventory.length === 0 ? 'المخزن فارغ حالياً.' : 'لا توجد أصناف مطابقة للبحث.'}</td></tr>`;
     return;
   }
 
-  inventory.forEach(item => {
+  const listToRender = (!q && !showAllInventoryRows) ? filtered.slice(0, 50) : filtered;
+
+  const rowsHtml = listToRender.map(item => {
     const isOutOfStock = item.currentQty <= 0;
     const isLow = item.currentQty > 0 && item.currentQty <= 3;
 
@@ -1954,7 +1993,9 @@ function renderInventoryTable() {
       qtyBadge = `<span class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/25 text-amber-600 dark:text-amber-300 font-extrabold text-[11px] border border-amber-500/40">⚠️ نواقص بالمخزن (${item.currentQty})</span>`;
     }
 
-    tbody.innerHTML += `
+    const safeName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    return `
       <tr>
         <td class="p-2.5 font-bold text-slate-900 dark:text-white">${item.name}</td>
         <td class="p-2.5 font-mono text-blue-600 dark:text-cyan-300 text-xs">${item.barcode || '--'}</td>
@@ -1965,11 +2006,23 @@ function renderInventoryTable() {
           <input type="number" id="cash_price_input_${item.itemId}" value="${item.cashPrice}" class="w-24 bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg p-1 text-slate-900 dark:text-white text-xs font-bold text-center">
         </td>
         <td class="p-2.5 text-center">
-          <button onclick="updateItemSellingPrice('${item.name.replace(/'/g, "\\'")}', '${item.itemId}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow" title="تعديل السعر (محمي برقم سري)">تحديث 🔒</button>
+          <button onclick="updateItemSellingPrice('${safeName}', '${item.itemId}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow" title="تعديل السعر (محمي برقم سري)">تحديث 🔒</button>
         </td>
       </tr>
     `;
   });
+
+  if (!q && !showAllInventoryRows && filtered.length > 50) {
+    rowsHtml.push(`
+      <tr>
+        <td colspan="7" class="p-3 text-center text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/50">
+          يتم عرض أول 50 صنفاً من أصل ${filtered.length} صنف لسرعة الأداء — استخدم البحث أو اضغط «عرض كل الأصناف».
+        </td>
+      </tr>
+    `);
+  }
+
+  tbody.innerHTML = rowsHtml.join('');
 }
 
 function updateItemSellingPrice(itemName, itemId) {
@@ -2778,4 +2831,4 @@ function proceedToSellInquiredDevice() {
   closeModal('deviceInquiryModal');
   openModal('newSaleModal');
   applyDeviceFromStock(lastInquiredDeviceObject.itemId);
-}
+      }
