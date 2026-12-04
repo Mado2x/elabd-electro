@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>معرض أولاد العبد للأجهزة الكهربائية والمنزلية</title>
-  <link rel="manifest" href="manifest.json">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -28,6 +27,7 @@
     .glass-card { background: #ffffff; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
     .ambient-glow-blue { position: absolute; width: 320px; height: 320px; background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, rgba(0,0,0,0) 70%); pointer-events: none; filter: blur(50px); }
     
+    /* تنسيق الطباعة الحرارية الخاصة بالإيصالات */
     @media print {
       body * { visibility: hidden; }
       #printableReceiptArea, #printableReceiptArea * { visibility: visible; }
@@ -39,7 +39,7 @@
 
   <div class="ambient-glow-blue top-0 right-10 hidden dark:block"></div>
 
-  <!-- حاوية الإشعارات -->
+  <!-- حاوية الإشعارات العصرية -->
   <div id="toastNotificationBox" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] transition-all duration-300 transform -translate-y-24 opacity-0 pointer-events-none flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl border backdrop-blur-md max-w-sm w-[90%] md:w-auto">
     <div id="toastIconBox" class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"></div>
     <div>
@@ -65,49 +65,37 @@
       <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl"><i class="fa-solid fa-xmark text-lg"></i></button>
     </div>
 
-    <!-- تبديل الوضع وتغيير الباسورد -->
-    <div class="px-3 pt-3 flex gap-1.5">
-      <button onclick="toggleThemeMode()" class="flex-1 flex items-center justify-between px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/90 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition">
-        <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5" id="themeStatusText">
+    <!-- زر تبديل الوضع (نهار / ليل) -->
+    <div class="px-3 pt-3">
+      <button onclick="toggleThemeMode()" class="w-full flex items-center justify-between px-3.5 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/90 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition">
+        <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2" id="themeStatusText">
           <i class="fa-solid fa-moon text-indigo-400"></i> الوضع الليلي
         </span>
-        <span class="text-[10px] px-2 py-0.5 rounded-lg bg-blue-600 text-white font-bold" id="themeSwitchIcon">☀️</span>
-      </button>
-      <button onclick="changeOwnerPasswordModal()" class="px-3 py-2 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-xs font-bold transition" title="تغيير الرقم السري للمدير">
-        <i class="fa-solid fa-key"></i>
+        <span class="text-xs px-2.5 py-1 rounded-xl bg-blue-600 text-white font-bold" id="themeSwitchIcon">تغيير ☀️</span>
       </button>
     </div>
 
-    <!-- كارت إدارة الإكسيل والوردية وتصفير النظام -->
+    <!-- كارت إدارة الإكسيل اليدوي + تقفيل الوردية -->
     <div class="p-3 mx-3 my-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 space-y-2 shadow-sm">
       <div class="flex items-center justify-between text-xs">
         <span class="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1.5"><i class="fa-solid fa-file-excel"></i> قاعدة البيانات</span>
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
       </div>
       <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-        <button onclick="document.getElementById('excelFileInput').click()" class="py-2 px-2 rounded-xl bg-white dark:bg-slate-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 font-bold flex items-center justify-center gap-1 transition">
-          <i class="fa-solid fa-folder-open"></i> استرجاع Excel
+        <button onclick="document.getElementById('excelFileInput').click()" class="py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 font-bold flex items-center justify-center gap-1.5 transition">
+          <i class="fa-solid fa-folder-open"></i> استرجاع
         </button>
-        <button onclick="exportCurrentDatabaseToExcel(true)" class="py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1 transition shadow">
-          <i class="fa-solid fa-floppy-disk"></i> حفظ Excel
+        <button onclick="exportCurrentDatabaseToExcel(true)" class="py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1.5 transition shadow">
+          <i class="fa-solid fa-floppy-disk"></i> حفظ اليوم
         </button>
       </div>
-      <!-- زر تفعيل وإغلاق الوردية -->
-      <button onclick="toggleShiftActivationState()" id="shiftToggleStatusBtn" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition shadow">
-        <i class="fa-solid fa-play"></i> تفعيل وردية جديدة (0 ج)
-      </button>
       <button onclick="openDailyShiftModal()" class="w-full py-1.5 bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-cyan-400 border border-blue-500/30 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
-        <i class="fa-solid fa-calculator"></i> جرد وتقفيل الدرج الآن
-      </button>
-      <!-- زر إعادة تهيئة وتصفير البيانات -->
-      <button onclick="resetAllSystemDataProtected()" class="w-full py-1.5 bg-rose-600/15 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white border border-rose-500/30 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
-        <i class="fa-solid fa-rotate-left"></i> إعادة تهيئة البيانات (تصفير)
+        <i class="fa-solid fa-calculator"></i> تقفيل الوردية اليومية (الدرج)
       </button>
       <input type="file" id="excelFileInput" accept=".xlsx, .xls" class="hidden" onchange="importDatabaseFromExcelFile(event)">
     </div>
 
-    <!-- روابط القائمة الجانبية -->
-    <nav class="flex-1 px-3 pb-4 space-y-1 overflow-y-auto custom-scrollbar text-xs font-semibold">
+    <nav class="flex-1 px-3 space-y-1 overflow-y-auto custom-scrollbar text-xs font-semibold">
       <button onclick="switchView('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-600/20 dark:text-cyan-400 border border-blue-200 dark:border-blue-500/30 font-bold transition">
         <i class="fa-solid fa-chart-pie w-4 text-center"></i>
         <span>الصفحة الرئيسية</span>
@@ -136,17 +124,10 @@
         <i class="fa-solid fa-money-bill-transfer w-4 text-center"></i>
         <span>المصاريف والشحن</span>
       </button>
-      <button onclick="switchView('customers')" id="nav-customers" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
-        <i class="fa-solid fa-users-viewfinder w-4 text-center"></i>
-        <span>دليل العملاء وحملات الواتساب</span>
-      </button>
-      <button onclick="switchView('shifts-archive')" id="nav-shifts-archive" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
-        <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
-        <span>أرشيف الورديات والتقفيل</span>
-      </button>
     </nav>
   </aside>
 
+  <!-- خلفية القائمة في الموبايل -->
   <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden md:hidden"></div>
 
   <!-- المحتوى الرئيسي -->
@@ -178,14 +159,9 @@
               <span class="px-2.5 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 text-cyan-600 dark:text-cyan-400 text-[11px] font-bold">
                 <i class="fa-solid fa-circle-dot text-[8px] ml-1"></i> حركة الصندوق اليومي
               </span>
-              <!-- زر العين للإخفاء والإظهار -->
-              <button onclick="toggleCashBoxPrivacy()" id="toggleCashEyeBtn" class="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5 transition border border-slate-200 dark:border-slate-700" title="إخفاء أو إظهار الأرقام">
-                <i class="fa-solid fa-eye-slash" id="cashEyeIcon"></i>
-                <span id="cashEyeText">إخفاء</span>
-              </button>
             </div>
             <div class="flex items-baseline gap-2.5 mt-1">
-              <h3 class="text-3xl md:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight cash-sensitive-val" id="dashTotalSalesVal">0 ج.م</h3>
+              <h3 class="text-3xl md:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight" id="dashTotalSalesVal">0 ج.م</h3>
               <span class="text-xs text-slate-500 dark:text-slate-400 font-semibold">رصيد الخزينة الصافي</span>
             </div>
           </div>
@@ -202,13 +178,14 @@
           </div>
         </div>
 
+        <!-- كروت مؤشرات الأداء 4 كروت -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition group">
             <div class="flex items-center justify-between mb-2">
               <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">المحصل فعلياً</span>
               <div class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-vault"></i></div>
             </div>
-            <b class="text-base md:text-xl font-black text-emerald-600 dark:text-emerald-400 block cash-sensitive-val" id="dashCashCollectedVal">0 ج.م</b>
+            <b class="text-base md:text-xl font-black text-emerald-600 dark:text-emerald-400 block" id="dashCashCollectedVal">0 ج.م</b>
           </div>
 
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 transition group">
@@ -216,7 +193,7 @@
               <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">أقساط بالخارج</span>
               <div class="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-hand-holding-dollar"></i></div>
             </div>
-            <b class="text-base md:text-xl font-black text-amber-600 dark:text-amber-300 block cash-sensitive-val" id="dashInstallmentsRemainingVal">0 ج.م</b>
+            <b class="text-base md:text-xl font-black text-amber-600 dark:text-amber-300 block" id="dashInstallmentsRemainingVal">0 ج.م</b>
           </div>
 
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-rose-500/40 transition group">
@@ -224,7 +201,7 @@
               <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">ديون للموردين</span>
               <div class="w-7 h-7 rounded-xl bg-rose-100 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs"><i class="fa-solid fa-truck"></i></div>
             </div>
-            <b class="text-base md:text-xl font-black text-rose-600 dark:text-rose-400 block cash-sensitive-val" id="dashSuppliersDebtsVal">0 ج.م</b>
+            <b class="text-base md:text-xl font-black text-rose-600 dark:text-rose-400 block" id="dashSuppliersDebtsVal">0 ج.م</b>
           </div>
 
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-[#0b101e]/80 border border-slate-200 dark:border-slate-800 hover:border-purple-500/40 transition group">
@@ -232,15 +209,15 @@
               <span class="text-[11px] text-slate-500 dark:text-slate-400 font-bold">المصاريف والهوالك</span>
               <div class="w-7 h-7 rounded-xl bg-purple-100 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs"><i class="fa-solid fa-receipt"></i></div>
             </div>
-            <b class="text-base md:text-xl font-black text-purple-600 dark:text-purple-300 block cash-sensitive-val" id="dashTotalExpensesVal">0 ج.م</b>
+            <b class="text-base md:text-xl font-black text-purple-600 dark:text-purple-300 block" id="dashTotalExpensesVal">0 ج.م</b>
           </div>
         </div>
 
-        <div class="p-4 rounded-2xl bg-[#0b101e]/90 border border-slate-800 hover:border-emerald-500/30 transition flex justify-between items-center text-xs shadow-md">
-          <span class="text-slate-300 font-semibold flex items-center gap-2">
-            <i class="fa-solid fa-sack-dollar text-emerald-400 text-sm"></i> صافي الأرباح التقديرية (بعد خصم تكلفة البضائع والمصاريف):
+        <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-gradient-to-r dark:from-blue-950/40 dark:via-slate-900/60 dark:to-purple-950/40 border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
+          <span class="text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-2">
+            <i class="fa-solid fa-sack-dollar text-indigo-500 dark:text-indigo-400"></i> صافي الأرباح التقديرية (بعد خصم تكلفة البضائع والمصاريف):
           </span>
-          <b class="text-base md:text-lg font-black text-emerald-400 cash-sensitive-val" id="dashNetProfitVal">0 ج.م</b>
+          <b class="text-sm md:text-base font-black text-indigo-600 dark:text-indigo-300" id="dashNetProfitVal">0 ج.م</b>
         </div>
       </div>
 
@@ -262,7 +239,7 @@
       <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-3.5 shadow-xl">
         <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
           <h3 class="text-xs md:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <i class="fa-solid fa-bell text-rose-500"></i> تحصيل الأقساط المستحقة للشهر المحدد
+            <i class="fa-solid fa-bell text-rose-500"></i> تحصيل الأقساط المستحقة للشهر الحالي
           </h3>
           <span id="dueCountBadge" class="text-[11px] px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 font-bold">0 عميل مستحق</span>
         </div>
@@ -289,13 +266,13 @@
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
             <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <i class="fa-solid fa-calendar-days text-indigo-500 dark:text-indigo-400"></i> تقرير حركة مبيعات الأجهزة السنوي
+              <i class="fa-solid fa-calendar-days text-indigo-500 dark:text-indigo-400"></i> تقرير حركة مبيعات الأجهزة السنوي (شهور 1 - 12)
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">تتبع دقيق لعدد القطع المباعة والمبالغ المحصلة لكل موديل شهرياً.</p>
           </div>
           <div class="flex items-center gap-2 w-full md:w-auto">
             <select id="annualReportYearSelect" onchange="renderAnnualReportsView()" class="bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white font-bold outline-none">
-              <option value="2026" selected>سنة 2026</option>
+              <option value="2026">سنة 2026</option>
               <option value="2027">سنة 2027</option>
               <option value="2028">سنة 2028</option>
             </select>
@@ -356,7 +333,7 @@
             <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <i class="fa-solid fa-truck-ramp-box text-purple-600 dark:text-purple-400"></i> كشوف حسابات الموردين وتوريدات البضاعة
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">كشف حساب مفصل لكل مورد مع قائمة البضائع وحركات السداد.</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">كشف حساب مفصل لكل مورد مع قائمة البضائع الموردة وحركات السداد.</p>
           </div>
           <button onclick="openModal('addNewSupplierProfileModal')" class="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-purple-600/30">
             <i class="fa-solid fa-plus"></i> إضافة مورد جديد
@@ -411,27 +388,19 @@
       </div>
     </section>
 
-    <!-- VIEW 5: المخزن -->
+    <!-- VIEW 5: المخزن (مع مؤشر النواقص الذكي) -->
     <section id="view-inventory" class="hidden space-y-4">
       <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
-        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
             <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <i class="fa-solid fa-boxes-stacked text-amber-500 dark:text-amber-400"></i> جرد المخزن وأرصدة الأجهزة
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">الأجهزة التي يصل رصيدها إلى 3 قطع أو أقل يظهر لها تنبيه نواقص فوري (تحديث الأسعار محمي برقم سري).</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">الأجهزة التي يقل رصيدها عن قطعتين تظهر بعلامة تنبيه نواقص صفراء/حمراء.</p>
           </div>
-          <div class="flex gap-2">
-            <button onclick="toggleShowAllInventory()" id="toggleAllInventoryBtn" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold transition">
-              عرض كل الأصناف
-            </button>
-            <button onclick="exportInventoryToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-2 transition shadow">
-              <i class="fa-solid fa-file-excel"></i> تصدير المخزن
-            </button>
-          </div>
-        </div>
-        <div>
-          <input type="text" id="inventorySearchInput" oninput="renderInventoryTable()" placeholder="ابحث باسم الجهاز، الباركود، أو اسم المورد..." class="w-full bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-amber-500 transition">
+          <button onclick="exportInventoryToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-2 transition shadow">
+            <i class="fa-solid fa-file-excel"></i> تصدير المخزن
+          </button>
         </div>
         <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
           <table class="w-full text-right text-xs">
@@ -468,7 +437,7 @@
             <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th class="p-3">رقم الفاتورة</th>
-                <th class="p-3">التاريخ والوقت</th>
+                <th class="p-3">التاريخ</th>
                 <th class="p-3">العميل</th>
                 <th class="p-3">الأجهزة المباعة</th>
                 <th class="p-3">النوع</th>
@@ -501,7 +470,7 @@
           <table class="w-full text-right text-xs">
             <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th class="p-3">التاريخ والوقت</th>
+                <th class="p-3">التاريخ</th>
                 <th class="p-3">بند المصروف</th>
                 <th class="p-3">التصنيف</th>
                 <th class="p-3 text-rose-600 dark:text-rose-400">المبلغ</th>
@@ -515,106 +484,6 @@
       </div>
     </section>
 
-    <!-- VIEW 8: دليل العملاء وحملات الدعاية والواتساب -->
-    <section id="view-customers" class="hidden space-y-4">
-      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div>
-            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <i class="fa-solid fa-bullhorn text-emerald-500"></i> قاعدة بيانات العملاء والعروض الترويجية
-            </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">حدد العملاء وابعت أحدث عروض وأجهزة المعرض عبر واتساب بضغطة واحدة.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button onclick="openBroadcastPromoModal()" class="flex-1 sm:flex-none px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white border border-slate-300 dark:border-slate-700 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition">
-              <i class="fa-solid fa-pen-to-square text-emerald-500"></i> تعديل نص العرض
-            </button>
-            <button onclick="startBulkWhatsAppCampaign()" class="flex-1 sm:flex-none px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition">
-              <i class="fa-brands fa-whatsapp text-sm"></i> إرسال جماعي للمحددين (<span id="selectedCustomersCountBadge">0</span>)
-            </button>
-          </div>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input type="text" id="customersSearchInput" oninput="renderCustomersDirectory()" placeholder="بحث باسم العميل أو رقم الهاتف..." class="flex-1 bg-slate-50 dark:bg-[#0b101e] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500 transition">
-          <button type="button" onclick="selectAllVisibleCustomers(true)" class="px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-2xl text-xs font-bold transition whitespace-nowrap">
-            <i class="fa-solid fa-check-double"></i> تحديد الكل
-          </button>
-          <button type="button" onclick="selectAllVisibleCustomers(false)" class="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold transition whitespace-nowrap">
-            إلغاء التحديد
-          </button>
-        </div>
-
-        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
-          <table class="w-full text-right text-xs">
-            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th class="p-3 text-center w-12">
-                  <input type="checkbox" id="selectAllCustomersCheckbox" onchange="selectAllVisibleCustomers(this.checked)" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer">
-                </th>
-                <th class="p-3">كود</th>
-                <th class="p-3">اسم العميل</th>
-                <th class="p-3">رقم الهاتف</th>
-                <th class="p-3">نوع التعامل</th>
-                <th class="p-3">إجمالي المسحوبات</th>
-                <th class="p-3 text-center">إرسال فردي</th>
-              </tr>
-            </thead>
-            <tbody id="customersDirectoryTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- VIEW 9: أرشيف تقفيلات الوردية والدرج -->
-    <section id="view-shifts-archive" class="hidden space-y-4">
-      <div class="glass-card border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 md:p-5 space-y-4 shadow-xl">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div>
-            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <i class="fa-solid fa-vault text-blue-500"></i> أرشيف تقفيلات الوردية وسجل الحركات اليومية
-            </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">مراجعة تاريخية للدرج وكل حركات البيع والشراء والمصاريف المسجلة داخل كل وردية.</p>
-          </div>
-          <button onclick="exportShiftsArchiveToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow">
-            <i class="fa-solid fa-file-excel"></i> تصدير إكسيل
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-center text-xs">
-          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
-            <span class="text-[10px] text-slate-500 block">إجمالي صافي الورديات المودعة</span>
-            <b id="archiveTotalNetCash" class="text-base font-black text-emerald-600 dark:text-emerald-400 mt-1 block">0 ج.م</b>
-          </div>
-          <div class="p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
-            <span class="text-[10px] text-slate-500 block">عدد الورديات المقفلة</span>
-            <b id="archiveTotalShiftsCount" class="text-base font-black text-blue-600 dark:text-cyan-400 mt-1 block">0 وردية</b>
-          </div>
-          <div class="col-span-2 md:col-span-1 p-3 bg-slate-50 dark:bg-[#0b101e] rounded-2xl border border-slate-200 dark:border-slate-800">
-            <span class="text-[10px] text-slate-500 block">إجمالي المصاريف المخصومة</span>
-            <b id="archiveTotalExpensesDeducted" class="text-base font-black text-rose-600 dark:text-rose-400 mt-1 block">0 ج.م</b>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl custom-scrollbar">
-          <table class="w-full text-right text-xs">
-            <thead class="bg-slate-100 dark:bg-slate-900/90 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th class="p-3">رقم الوردية</th>
-                <th class="p-3">الفترة والتاريخ</th>
-                <th class="p-3">كاش البيع المباشر</th>
-                <th class="p-3">تحصيل الأقساط</th>
-                <th class="p-3 text-rose-500">المصاريف</th>
-                <th class="p-3 text-emerald-600 font-bold">الصافي الفعلي</th>
-                <th class="p-3 text-center">إجراءات</th>
-              </tr>
-            </thead>
-            <tbody id="shiftsArchiveTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
   </main>
 
   <!-- ========================================== -->
@@ -623,24 +492,24 @@
 
   <!-- Modal: تقفيل الوردية اليومية (Z-Report) -->
   <div id="dailyShiftModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
-    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-3xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
+    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
         <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-          <i class="fa-solid fa-calculator text-blue-500"></i> جرد وتقفيل الوردية الحالية
+          <i class="fa-solid fa-calculator text-blue-500"></i> تقفيل الوردية اليومية وحساب الدرج
         </h3>
         <button onclick="closeModal('dailyShiftModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="space-y-2.5 text-xs">
         <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center">
-          <span class="text-slate-600 dark:text-slate-400">كاش المبيعات المباشرة بالوردية:</span>
+          <span class="text-slate-600 dark:text-slate-400">كاش المبيعات المباشرة اليوم:</span>
           <b class="text-emerald-600 dark:text-emerald-400 text-sm font-bold" id="shiftTodaySalesCash">0 ج</b>
         </div>
         <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center">
-          <span class="text-slate-600 dark:text-slate-400">أقساط محصلة في الدرج بالوردية:</span>
+          <span class="text-slate-600 dark:text-slate-400">أقساط محصلة في الدرج اليوم:</span>
           <b class="text-emerald-600 dark:text-emerald-400 text-sm font-bold" id="shiftTodayInstCash">0 ج</b>
         </div>
         <div class="p-3 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center">
-          <span class="text-slate-600 dark:text-slate-400">مصاريف ونولون خرجت بالوردية:</span>
+          <span class="text-slate-600 dark:text-slate-400">مصاريف ونولون خرجت اليوم:</span>
           <b class="text-rose-600 dark:text-rose-400 text-sm font-bold" id="shiftTodayExpenses">0 ج</b>
         </div>
         <div class="p-4 bg-blue-50 dark:bg-blue-950/40 rounded-2xl border border-blue-200 dark:border-blue-500/30 flex justify-between items-center">
@@ -648,59 +517,21 @@
             <span class="block text-slate-500 dark:text-slate-400 text-[11px] font-semibold">الصافي الفعلي الواجب وجوده في الدرج:</span>
             <b class="text-xl font-black text-blue-700 dark:text-cyan-400 mt-0.5 block" id="shiftNetDrawerCash">0 ج.م</b>
           </div>
-          <button onclick="printDailyShiftReport()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow">
+          <button onclick="window.printReceiptArea('shift_report')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow">
             طباعة تقرير 🖨️
           </button>
         </div>
-
-        <div class="pt-2">
-          <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
-            <i class="fa-solid fa-list-check text-cyan-500"></i> سجل الحركات داخل الوردية الحالية (<span id="activeShiftLogsCount">0</span>):
-          </h4>
-          <div id="activeShiftLogsPreview" class="max-h-40 overflow-y-auto custom-scrollbar space-y-1.5 bg-slate-50 dark:bg-[#080d19] p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <p class="text-center text-slate-400 py-2">لا توجد حركات مسجلة في الوردية المفتوحة.</p>
-          </div>
-        </div>
       </div>
       <div class="flex gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <button onclick="closeDailyShiftAndArchive()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow">
-          إغلاق الوردية وحفظها بالأرشيف
+        <button onclick="exportCurrentDatabaseToExcel(true); closeModal('dailyShiftModal');" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow">
+          حفظ إكسيل وإغلاق الوردية
         </button>
         <button onclick="closeModal('dailyShiftModal')" class="px-5 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: عرض سجل حركات وردية مؤرشفة -->
-  <div id="viewShiftLogsModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
-    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
-      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div>
-          <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-            <i class="fa-solid fa-clipboard-list text-blue-500"></i> سجل حركات الوردية <span id="vslShiftIdLabel" class="text-cyan-400 font-mono">--</span>
-          </h3>
-          <p class="text-xs text-slate-400 mt-0.5" id="vslShiftMetaLabel">--</p>
-        </div>
-        <button onclick="closeModal('viewShiftLogsModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-[#080d19]/60 custom-scrollbar">
-        <table class="w-full text-right text-xs">
-          <thead class="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-            <tr>
-              <th class="p-2.5">الوقت</th>
-              <th class="p-2.5">نوع الحركة</th>
-              <th class="p-2.5">البيان والتفاصيل</th>
-              <th class="p-2.5">المبلغ</th>
-            </tr>
-          </thead>
-          <tbody id="vslShiftLogsTbody" class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-800 dark:text-slate-300"></tbody>
-        </table>
-      </div>
-      <button onclick="closeModal('viewShiftLogsModal')" class="w-full py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white rounded-2xl text-xs font-bold">إغلاق</button>
-    </div>
-  </div>
-
-  <!-- منطقة الطباعة الحرارية للإيصالات (Thermal Printer 80mm) -->
+  <!-- منطقة الطباعة المخفية للإيصالات (Thermal Printer 80mm) -->
   <div id="printableReceiptArea" class="hidden"></div>
 
   <!-- Modal 1: فاتورة بيع جديدة -->
@@ -730,22 +561,15 @@
           <input type="text" id="saleCustomerName" placeholder="مثال: محمود محمد" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 transition">
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">هاتف العميل الأساسي *</label>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">هاتف العميل *</label>
           <input type="tel" id="saleCustomerPhone" placeholder="010xxxxxxxx" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 transition">
         </div>
       </div>
 
-      <!-- بيانات العميل الإضافية والضامن في حالة القسط -->
       <div id="guarantorAndNationalIdBox" class="space-y-3 bg-slate-100 dark:bg-slate-900/60 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 hidden">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs font-semibold text-blue-600 dark:text-cyan-400 mb-1">هاتف العميل الثاني (في حالة القسط)</label>
-            <input type="tel" id="saleCustomerPhone2" placeholder="011xxxxxxxx أو 012xxxxxxxx" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-blue-600 dark:text-cyan-400 mb-1">الرقم القومي للعميل</label>
-            <input type="text" id="saleCustomerNationalId" maxlength="14" placeholder="الرقم القومي للعميل (14 رقم)" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-blue-600 dark:text-cyan-400 mb-1">الرقم القومي للعميل</label>
+          <input type="text" id="saleCustomerNationalId" maxlength="14" placeholder="الرقم القومي للعميل (14 رقم)" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-cyan-500">
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           <div>
@@ -763,7 +587,7 @@
         </div>
       </div>
 
-      <!-- اختيار الجهاز من المخزن -->
+      <!-- اختيار الجهاز بالبحث التوقعي المباشر من المخزن -->
       <div class="bg-slate-50 dark:bg-[#080d19] p-4 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3.5 relative">
         <div class="relative">
           <label class="block text-xs font-semibold text-blue-600 dark:text-cyan-400 mb-1.5">ابحث عن صنف من المخزن *</label>
@@ -821,7 +645,7 @@
       </div>
 
       <div class="flex justify-between items-center p-3 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
-        <span class="font-bold text-slate-700 dark:text-slate-300">إجمالي الأجهزة بالسلة (كاش):</span>
+        <span class="font-bold text-slate-700 dark:text-slate-300">إجمالي الأجهزة بالسلة:</span>
         <b id="saleCartGrandTotalDisplay" class="text-sm font-black text-emerald-600 dark:text-emerald-400">0 ج.م</b>
       </div>
 
@@ -834,14 +658,14 @@
           </div>
           <div>
             <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">مدة التقسيط (شهور)</label>
-            <input type="number" id="instMonths" value="10" min="1" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white font-bold text-xs outline-none focus:border-blue-500">
+            <input type="number" id="instMonths" value="12" min="1" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white font-bold text-xs outline-none focus:border-blue-500">
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">نسبة الفائدة الكلية (%)</label>
-            <input type="number" id="instInterestRate" value="35" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-blue-600 dark:text-cyan-400 font-bold text-xs outline-none focus:border-blue-500">
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">نسبة الفائدة السنوية (%)</label>
+            <input type="number" id="instInterestRate" value="15" oninput="calculateInstallmentMath()" class="w-full bg-white dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-blue-600 dark:text-cyan-400 font-bold text-xs outline-none focus:border-blue-500">
           </div>
           <div>
             <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">تاريخ أول قسط</label>
@@ -849,16 +673,12 @@
           </div>
         </div>
 
-        <div class="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-3 gap-2 text-center text-xs">
-          <div>
-            <span class="text-slate-500 dark:text-slate-400 block text-[10px]">مبلغ الفائدة المضاف:</span>
-            <b id="instCalculatedInterestVal" class="text-amber-600 dark:text-amber-400 text-sm font-black">0 ج.م</b>
-          </div>
+        <div class="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
           <div>
             <span class="text-slate-500 dark:text-slate-400 block text-[10px]">إجمالي العقد بالفوائد:</span>
             <b id="instCalculatedTotal" class="text-slate-900 dark:text-white text-sm font-black">0 ج.م</b>
           </div>
-          <div>
+          <div class="text-left">
             <span class="text-slate-500 dark:text-slate-400 block text-[10px]">القسط الشهري:</span>
             <b id="instCalculatedMonthly" class="text-blue-600 dark:text-cyan-400 text-sm font-black">0 ج / شهر</b>
           </div>
@@ -907,78 +727,6 @@
     </div>
   </div>
 
-  <!-- Modal: تعديل بيانات المورد -->
-  <div id="editSupplierProfileModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
-    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-          <i class="fa-solid fa-pen-to-square text-amber-500"></i> تعديل بيانات المورد
-        </h3>
-        <button onclick="closeModal('editSupplierProfileModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">اسم المورد أو الشركة *</label>
-          <input type="text" id="editSupNameInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-amber-500">
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">رقم الهاتف *</label>
-          <input type="tel" id="editSupPhoneInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-amber-500">
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">العنوان أو مكان المخزن</label>
-          <input type="text" id="editSupAddressInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-amber-500">
-        </div>
-      </div>
-      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <button onclick="handleSaveSupplierProfileEdits()" class="flex-1 py-3 bg-amber-600 hover:bg-amber-500 text-white rounded-2xl text-xs font-bold shadow">حفظ التعديلات</button>
-        <button onclick="closeModal('editSupplierProfileModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: تعديل حركة توريد صنف للمورد -->
-  <div id="editSupplierItemModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
-    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-          <i class="fa-solid fa-pen-to-square text-purple-500"></i> تعديل حركة توريد صنف
-        </h3>
-        <button onclick="closeModal('editSupplierItemModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">اسم الصنف *</label>
-          <input type="text" id="editSupItemNameInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">الكمية *</label>
-            <input type="number" id="editSupItemQtyInput" min="1" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs text-center font-bold">
-          </div>
-          <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">سعر شراء القطعة *</label>
-            <input type="number" id="editSupItemPriceInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs font-bold">
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs text-emerald-600 dark:text-emerald-400 mb-1">المدفوع له (ج.م)</label>
-            <input type="number" id="editSupItemPaidInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-          </div>
-          <div>
-            <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">تاريخ التوريد</label>
-            <input type="date" id="editSupItemDateInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
-          </div>
-        </div>
-      </div>
-      <div class="flex gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <button onclick="handleSaveSupplierItemEdits()" class="flex-1 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-2xl text-xs font-bold shadow">حفظ التعديلات</button>
-        <button onclick="closeModal('editSupplierItemModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal 3: تنزيل فاتورة توريد من مورد -->
   <div id="addSupplierShipmentModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
     <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-2xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
@@ -1002,7 +750,7 @@
             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">الباركود (اختياري)</label>
             <div class="flex gap-2">
               <input type="text" id="shipItemBarcodeInput" placeholder="الباركود المطبوع" class="flex-1 bg-white dark:bg-[#0e1628] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs outline-none focus:border-purple-500">
-              <button type="button" onclick="openBarcodeScanner('shipItemBarcodeInput')" class="px-3 py-2 bg-slate-200 dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 rounded-2xl border border-slate-300 dark:border-slate-700 text-xs">📷</button>
+              <button onclick="openBarcodeScanner('shipItemBarcodeInput')" class="px-3 py-2 bg-slate-200 dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 rounded-2xl border border-slate-300 dark:border-slate-700 text-xs">📷</button>
             </div>
           </div>
         </div>
@@ -1018,7 +766,7 @@
           </div>
         </div>
 
-        <button type="button" onclick="addItemToSupplierCart()" class="w-full py-2.5 bg-purple-600/20 hover:bg-purple-600 text-purple-700 dark:text-purple-300 hover:text-white border border-purple-500/30 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2">
+        <button onclick="addItemToSupplierCart()" class="w-full py-2.5 bg-purple-600/20 hover:bg-purple-600 text-purple-700 dark:text-purple-300 hover:text-white border border-purple-500/30 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-plus"></i> إضافة الصنف للفاتورة
         </button>
       </div>
@@ -1073,11 +821,7 @@
             <span id="cpModalClientCode" class="text-xs px-3 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-cyan-400 border border-blue-200 dark:border-blue-500/30 font-bold font-mono">كود: #1</span>
             <h3 id="cpModalCustomerName" class="text-base font-black text-slate-900 dark:text-white">--</h3>
           </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            هاتف 1: <a id="cpModalCustomerPhoneLink" href="#" class="text-blue-600 dark:text-blue-400 underline">--</a>
-            <span id="cpModalCustomerPhone2Wrap" class="hidden"> | هاتف 2: <a id="cpModalCustomerPhone2Link" href="#" class="text-blue-600 dark:text-blue-400 underline">--</a></span>
-            | الرقم القومي: <span id="cpModalNationalId" class="text-slate-700 dark:text-slate-300 font-mono">--</span>
-          </p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">هاتف: <a id="cpModalCustomerPhoneLink" href="#" class="text-blue-600 dark:text-blue-400 underline">--</a> | الرقم القومي: <span id="cpModalNationalId" class="text-slate-700 dark:text-slate-300 font-mono">--</span></p>
           <p id="cpModalGuarantorDetails" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5"></p>
         </div>
         <button onclick="closeModal('customerProfileModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
@@ -1195,7 +939,7 @@
         <button onclick="closeBarcodeScanner()" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div id="barcode-scanner-box" class="overflow-hidden rounded-2xl bg-black border border-slate-200 dark:border-slate-800 min-h-[220px]"></div>
-      <p id="scannerInstructionText" class="text-[11px] text-slate-500 dark:text-slate-400 text-center">وجه الكاميرا نحو الباركود للمسح التلقائي</p>
+      <p id="scannerInstructionText" class="text-[11px] text-slate-500 dark:text-slate-400 text-center"></p>
       <button onclick="closeBarcodeScanner()" class="w-full py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إغلاق الكاميرا</button>
     </div>
   </div>
@@ -1271,14 +1015,9 @@
             <input type="text" id="editCustomerNameInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
           </div>
           <div>
-            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">هاتف العميل الأساسي *</label>
+            <label class="block text-xs text-slate-700 dark:text-slate-300 mb-1">هاتف العميل *</label>
             <input type="tel" id="editCustomerPhoneInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
           </div>
-        </div>
-
-        <div id="editCustomerPhone2Box">
-          <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">هاتف العميل الثاني (في حالة القسط)</label>
-          <input type="tel" id="editCustomerPhone2Input" placeholder="اختياري" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-2.5 text-slate-900 dark:text-white text-xs">
         </div>
 
         <div>
@@ -1323,7 +1062,6 @@
             </div>
           </div>
           <div class="flex justify-between items-center text-xs pt-1 border-t border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-            <span>الفائدة: <b class="text-amber-500" id="editCalculatedInterest">0 ج</b></span>
             <span>الإجمالي: <b class="text-slate-900 dark:text-white" id="editCalculatedTotal">0 ج</b></span>
             <span>القسط: <b class="text-blue-600 dark:text-cyan-400" id="editCalculatedMonthly">0 ج</b></span>
           </div>
@@ -1383,75 +1121,8 @@
     </div>
   </div>
 
-  <!-- Modal 12: كتابة رسالة عروض جماعية للعملاء -->
-  <div id="broadcastPromoModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
-    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-          <i class="fa-brands fa-whatsapp text-emerald-500 text-base"></i> تجهيز رسالة العرض الترويجي
-        </h3>
-        <button onclick="closeModal('broadcastPromoModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">نص العرض الترويجي:</label>
-        <textarea id="promoCustomMessageInput" rows="5" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-emerald-500 leading-relaxed"></textarea>
-      </div>
-      <p class="text-[11px] text-slate-400">سيتم حفظ نص الرسالة واستخدامه في حملات الإرسال الجماعي أو الفردي للعملاء.</p>
-      <div class="flex gap-2">
-        <button onclick="saveAndApplyPromoMessage()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shadow">حفظ الرسالة</button>
-        <button onclick="closeModal('broadcastPromoModal')" class="px-5 py-3 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl text-xs font-bold">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal 13: معالج الإرسال الجماعي للواتساب -->
-  <div id="bulkWhatsAppQueueModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
-    <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
-      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h3 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-          <i class="fa-brands fa-whatsapp text-emerald-500 text-base"></i> حملة الإرسال الجماعي للعملاء
-        </h3>
-        <button onclick="closeModal('bulkWhatsAppQueueModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex justify-between text-xs font-bold">
-          <span class="text-slate-600 dark:text-slate-300">التقدم في القائمة:</span>
-          <span class="text-emerald-600 dark:text-emerald-400" id="bulkWaProgressText">1 من 10</span>
-        </div>
-        <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-          <div id="bulkWaProgressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 10%;"></div>
-        </div>
-      </div>
-
-      <div class="p-4 bg-slate-50 dark:bg-[#080d19] rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-        <div class="flex justify-between items-center">
-          <span class="text-slate-400">العميل المستهدف الآن:</span>
-          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">جاهز للإرسال</span>
-        </div>
-        <h4 id="bulkWaCurrentName" class="text-base font-black text-slate-900 dark:text-white">--</h4>
-        <p id="bulkWaCurrentPhone" class="font-mono text-blue-600 dark:text-cyan-400 font-bold">--</p>
-        <div class="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto whitespace-pre-line" id="bulkWaPreviewMsg"></div>
-      </div>
-
-      <div class="flex flex-col gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <button onclick="sendCurrentAndAdvanceBulkQueue()" id="bulkWaSendNextBtn" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white rounded-2xl text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 transition">
-          <i class="fa-brands fa-whatsapp text-base"></i> إرسال لهذا العميل والانتقال للتالي ⬅️
-        </button>
-        <div class="flex gap-2">
-          <button onclick="skipCurrentInBulkQueue()" class="flex-1 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition">
-            تخطي هذا العميل ⏭️
-          </button>
-          <button onclick="closeModal('bulkWhatsAppQueueModal')" class="px-4 py-2 bg-rose-500/10 text-rose-500 border border-rose-500/30 rounded-xl text-xs font-bold">
-            إنهاء الحملة
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="excel-engine.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=pro_features_v19"></script>
 </body>
-</html>
+  </html>
