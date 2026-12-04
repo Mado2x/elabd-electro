@@ -63,7 +63,7 @@ function exportCurrentDatabaseToExcel(downloadTriggeredByUser = false) {
     })), ['معرف المصروف','التاريخ','بند المصروف','التصنيف','المبلغ (ج.م)','ملاحظات']);
 
     XLSX.writeFile(wb, `معرض_أولاد_العبد_قاعدة_بيانات_${localDateString()}.xlsx`);
-    if (downloadTriggeredByUser) {
+    if (downloadTriggeredByUser) { 
       if (typeof showToast === 'function') showToast('تم تصدير قاعدة البيانات إلى Excel بنجاح.', 'success');
       else alert('تم تصدير قاعدة البيانات إلى Excel بنجاح.');
     }
