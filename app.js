@@ -2738,4 +2738,97 @@ function renderBulkQueueStepUI() {
 
   const btnEl = document.getElementById('bulkWaSendNextBtn');
   if (btnEl) {
-    const isLast
+    const isLast = (bulkWhatsAppCurrentIndex === total - 1);
+    btnEl.innerHTML = isLast
+      ? `<i class="fa-brands fa-whatsapp text-base"></i> إرسال للعميل الأخير وإنهاء الحملة ✔`
+      : `<i class="fa-brands fa-whatsapp text-base"></i> إرسال لـ (${customer.name}) والانتقال للتالي ⬅️`;
+  }
+}
+
+function sendCurrentAndAdvanceBulkQueue() {
+  const customer = bulkWhatsAppQueueList[bulkWhatsAppCurrentIndex];
+  if (!customer) return;
+  sendPromoWhatsAppToCustomer(customer.name, customer.phone);
+  bulkWhatsAppCurrentIndex++;
+  renderBulkQueueStepUI();
+}
+
+function skipCurrentInBulkQueue() {
+  bulkWhatsAppCurrentIndex++;
+  renderBulkQueueStepUI();
+}
+
+function openBroadcastPromoModal() {
+  const saved = localStorage.getItem(STORAGE_KEY_PROMO_TEMPLATE) || 
+`عميلنا العزيز 🌸\nتحية طيبة من معرض أولاد العبد للأجهزة الكهربائية والمنزلية 🏢\nيسعدنا إبلاغ سيادتكم بوصول تشكيلة جديدة من الأجهزة بأفضل الأسعار وأنظمة تقسيط ميسرة!\nتشرفنا زيارتكم في المعرض للاستفادة من العروض ✨`;
+  const el = document.getElementById('promoCustomMessageInput');
+  if (el) el.value = saved;
+  openModal('broadcastPromoModal');
+}
+
+function saveAndApplyPromoMessage() {
+  const el = document.getElementById('promoCustomMessageInput');
+  if (el) localStorage.setItem(STORAGE_KEY_PROMO_TEMPLATE, el.value.trim());
+  closeModal('broadcastPromoModal');
+  showToast('تم حفظ نص العرض بنجاح ✔', 'success');
+}
+
+function sendPromoWhatsAppToCustomer(name, phone) {
+  const template = localStorage.getItem(STORAGE_KEY_PROMO_TEMPLATE) || 'أقوى العروض من معرض أولاد العبد للأجهزة الكهربائية!';
+  const cleanPhone = normalizePhoneKey(phone);
+  window.open(`https://wa.me/2${cleanPhone}?text=${encodeURIComponent(`أهلاً بحضرتك أستاذ ${name} 🌸\n` + template)}`, '_blank');
+}
+
+// =================== ماسح الباركود ===================
+function openBarcodeScanner(targetMode) {
+  currentTargetInputIdForScanner = targetMode;
+  openModal('barcodeScannerModal');
+  const config = { fps: 15, qrbox: { width: 250, height: 160 } };
+  html5QrCodeScannerInstance = new Html5Qrcode("barcode-scanner-box");
+  html5QrCodeScannerInstance.start({ facingMode: "environment" }, config, (decoded) => {
+    closeBarcodeScanner();
+    if (currentTargetInputIdForScanner === 'home_inquiry') {
+      executeDeviceInquiryByBarcode(decoded.trim());
+    } else {
+      const inEl = document.getElementById(currentTargetInputIdForScanner);
+      if (inEl) inEl.value = decoded.trim();
+    }
+  }, () => {}).catch(() => { alert("تعذر فتح الكاميرا."); closeBarcodeScanner(); });
+}
+
+function closeBarcodeScanner() {
+  if (html5QrCodeScannerInstance) {
+    html5QrCodeScannerInstance.stop().then(() => { html5QrCodeScannerInstance.clear(); html5QrCodeScannerInstance = null; }).catch(() => { html5QrCodeScannerInstance = null; });
+  }
+  closeModal('barcodeScannerModal');
+}
+
+function executeDeviceInquiryByBarcode(barcode) {
+  const inventory = buildDynamicInventory();
+  const item = inventory.find(i => (i.barcode && i.barcode.toLowerCase() === barcode.toLowerCase()) || (i.name && i.name.toLowerCase().includes(barcode.toLowerCase())));
+  const content = document.getElementById('deviceInquiryResultContent');
+  if (!content) return;
+
+  if (!item) {
+    lastInquiredDeviceObject = null;
+    content.innerHTML = `<div class="p-4 bg-rose-500/10 text-rose-500 rounded-2xl text-center text-xs">الصنف غير مسجل بالمخزن!</div>`;
+  } else {
+    lastInquiredDeviceObject = item;
+    content.innerHTML = `
+      <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl space-y-2 text-xs">
+        <h4 class="font-bold text-slate-900 dark:text-white">${item.name}</h4>
+        <p>المورد: ${item.supplierName} | باركود: ${item.barcode}</p>
+        <p>الرصيد المتاح: <b class="text-blue-600 dark:text-cyan-400">${item.currentQty} قطع</b></p>
+        <p>سعر الكاش: <b class="text-emerald-600 dark:text-emerald-400">${item.cashPrice.toLocaleString()} ج</b></p>
+      </div>
+    `;
+  }
+  openModal('deviceInquiryModal');
+}
+
+function proceedToSellInquiredDevice() {
+  if (!lastInquiredDeviceObject) return;
+  closeModal('deviceInquiryModal');
+  openModal('newSaleModal');
+  applyDeviceFromStock(lastInquiredDeviceObject.itemId);
+}
