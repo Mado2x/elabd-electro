@@ -27,6 +27,7 @@ let currentContractForWhatsApp = null;
 let activeCustomerPhoneForProfile = null;
 let activeInvoiceIdInProfile = null;
 let currentEditingInvoiceId = null;
+let currentEditingInvoiceMultiItem = false;
 let currentStrictSelectedDevice = null;
 let currentViewedSaleIdForPrint = null;
 let html5QrCodeScannerInstance = null;
@@ -1130,19 +1131,50 @@ function renderSalesTable() {
         <td class="p-2.5 text-center space-x-1 space-x-reverse">
           <button onclick="viewSingleInvoiceDetails('${s.id}')" class="px-2 py-1 bg-blue-100 dark:bg-blue-600/20 text-blue-700 dark:text-cyan-400 rounded-lg text-xs font-bold">عرض 📄</button>
           <button onclick="openEditInvoiceModal('${s.id}')" class="px-2 py-1 bg-amber-100 dark:bg-amber-600/20 text-amber-700 dark:text-amber-400 rounded-lg text-xs font-bold">تعديل ✏️</button>
+          ${s.type === 'كاش' ? `<button onclick="deleteCashSaleInvoice('${s.id}')" class="px-2 py-1 bg-rose-100 dark:bg-rose-600/20 text-rose-700 dark:text-rose-400 rounded-lg text-xs font-bold">حذف 🗑️</button>` : `<span class="px-2 py-1 text-[10px] text-slate-400">التقسيط: تعديل فقط</span>`}
         </td>
       </tr>
     `;
   });
 }
 
+function deleteCashSaleInvoice(saleId) {
+  requireOwnerAuth(() => {
+    const sales = getStoredSales();
+    const sale = sales.find(s => s.id === saleId);
+    if (!sale) return;
+    if (sale.type !== 'كاش') {
+      alert('فواتير التقسيط لا يمكن حذفها؛ المسموح هو التعديل فقط حفاظاً على العقود والأقساط.');
+      return;
+    }
+    if (!confirm(`حذف فاتورة الكاش رقم ${sale.id} للعميل ${sale.customerName}؟ سيتم إرجاع الكمية للمخزن.`)) return;
+    setStoredSales(sales.filter(s => s.id !== saleId));
+    renderSalesTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم حذف فاتورة الكاش وإرجاع الكمية للمخزن.', 'success');
+  });
+}
+
 function handleDeviceSearchInput(term) {
   const dropdown = document.getElementById('deviceSearchResultsList');
   if (!dropdown) return;
-  const query = (term || '').trim().toLowerCase();
+  const normalizeSearch = value => String(value || '').toLocaleLowerCase('ar-EG')
+    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/ـ/g, '')
+    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').trim();
+  const query = normalizeSearch(term);
   const inventory = buildDynamicInventory();
 
-  const matches = inventory.filter(dev => !query || dev.name.toLowerCase().includes(query) || (dev.barcode && dev.barcode.toLowerCase().includes(query)));
+  const matches = inventory.filter(dev => {
+    if (!query) return true;
+    const itemName = normalizeSearch(dev.name);
+    if (query.length === 1) return itemName.startsWith(query);
+    return itemName.includes(query) || normalizeSearch(dev.barcode).includes(query);
+  });
+  matches.sort((a, b) => {
+    if (!query) return String(a.name).localeCompare(String(b.name), 'ar');
+    const aStarts = normalizeSearch(a.name).startsWith(query) ? 0 : 1;
+    const bStarts = normalizeSearch(b.name).startsWith(query) ? 0 : 1;
+    return aStarts - bStarts || String(a.name).localeCompare(String(b.name), 'ar');
+  });
 
   if (matches.length === 0) {
     dropdown.innerHTML = `<div class="p-3 text-center text-slate-500 text-xs">لا يوجد صنف مطابق في المخزن.</div>`;
@@ -1150,7 +1182,7 @@ function handleDeviceSearchInput(term) {
     return;
   }
 
-  const limitedMatches = matches.slice(0, 25);
+  const limitedMatches = query ? matches : matches.slice(0, 25);
   const rowsHtml = limitedMatches.map(item => {
     const isOut = item.currentQty <= 0;
     return `
@@ -1166,8 +1198,8 @@ function handleDeviceSearchInput(term) {
       </div>
     `;
   });
-  if (matches.length > 25) {
-    rowsHtml.push(`<div class="p-2 text-center text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900">يتم عرض أول 25 نتيجة من أصل ${matches.length} — اكتب اسم الجهاز لتضييق البحث</div>`);
+  if (!query && matches.length > 25) {
+    rowsHtml.push(`<div class="p-2 text-center text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900">يتم عرض أول 25 نتيجة — اكتب أول حرف لعرض كل الأصناف المطابقة</div>`);
   }
   dropdown.innerHTML = rowsHtml.join('');
   dropdown.classList.remove('hidden');
@@ -1541,6 +1573,8 @@ function openEditInvoiceModal(identifier) {
 
     currentEditingInvoiceId = targetSale ? targetSale.id : targetContract.id;
     const isInstallment = (targetSale && targetSale.type === 'تقسيط') || !!targetContract;
+    const invoiceItems = (targetSale && Array.isArray(targetSale.items) && targetSale.items.length ? targetSale.items : (targetContract && Array.isArray(targetContract.items) ? targetContract.items : []));
+    currentEditingInvoiceMultiItem = invoiceItems.length > 1;
 
     const lbl = document.getElementById('editInvoiceIdLabel');
     if (lbl) lbl.innerText = `#${targetSale ? targetSale.id : targetContract.id}`;
@@ -1559,9 +1593,12 @@ function openEditInvoiceModal(identifier) {
     const unitPrice = targetSale && targetSale.unitPrice ? targetSale.unitPrice : ((targetContract ? targetContract.cashPrice : targetSale.totalPrice) / qty);
 
     const qtyIn = document.getElementById('editQuantityInput');
-    if (qtyIn) qtyIn.value = qty;
+    if (qtyIn) { qtyIn.value = qty; qtyIn.disabled = currentEditingInvoiceMultiItem; }
     const upIn = document.getElementById('editUnitPriceInput');
-    if (upIn) upIn.value = unitPrice;
+    if (upIn) { upIn.value = unitPrice; upIn.disabled = currentEditingInvoiceMultiItem; }
+    if (rawDevIn) rawDevIn.disabled = currentEditingInvoiceMultiItem;
+    if (serIn) serIn.disabled = currentEditingInvoiceMultiItem;
+    if (currentEditingInvoiceMultiItem) showToast('الفاتورة متعددة الأصناف: يمكنك تعديل بيانات العميل، أما تعديل بنود الأصناف فسيظل كما هو حفاظاً على تفاصيل الفاتورة.', 'info');
 
     const instBox = document.getElementById('editInstallmentBox');
     if (instBox) {
@@ -1631,6 +1668,17 @@ function handleSaveInvoiceEdits() {
   if (!nameIn || !phoneIn || !qtyIn || !upIn) return;
   const newCustName = nameIn.value.trim();
   const newCustPhone = phoneIn.value.trim();
+  if (!newCustName || !newCustPhone) { alert('يرجى كتابة اسم العميل ورقم الهاتف.'); return; }
+  if (currentEditingInvoiceMultiItem) {
+    if (targetSale) { targetSale.customerName = newCustName; targetSale.customerPhone = newCustPhone; }
+    if (targetContract) { targetContract.customerName = newCustName; targetContract.customerPhone = newCustPhone; }
+    setStoredContracts(contracts); setStoredSales(sales);
+    currentEditingInvoiceMultiItem = false;
+    closeModal('editSaleInvoiceModal');
+    renderDashboard(); renderInstallmentsTable(); renderSalesTable(); renderInventoryTable();
+    showToast('تم تعديل بيانات العميل مع الحفاظ على جميع بنود الفاتورة.', 'success');
+    return;
+  }
   const newSerial = serIn ? serIn.value.trim() : '';
   const newQty = parseInt(qtyIn.value) || 1;
   const newUnitPrice = parseFloat(upIn.value) || 0;
@@ -1638,7 +1686,7 @@ function handleSaveInvoiceEdits() {
   const rawDevice = devIn ? devIn.value : '';
   const newDisplayName = `${rawDevice} (عدد ${newQty})`;
 
-  if (!newCustName || !newCustPhone || newQty < 1 || newUnitPrice <= 0) { alert('يرجى التحقق من صحة البيانات.'); return; }
+  if (newQty < 1 || newUnitPrice <= 0 || !rawDevice.trim()) { alert('يرجى التحقق من اسم الصنف والكمية والسعر.'); return; }
 
   if (targetContract) {
     const dpIn = document.getElementById('editDownPaymentInput');
@@ -1667,6 +1715,10 @@ function handleSaveInvoiceEdits() {
     targetContract.totalWithInterest = grandTotalContract;
     targetContract.monthlyAmount = monthlyAmount;
     targetContract.remainingAmount = Math.max(0, grandTotalContract - targetContract.paidAmount);
+    if (Array.isArray(targetContract.items) && targetContract.items.length === 1) {
+      const oldItem = targetContract.items[0] || {};
+      targetContract.items = [{ ...oldItem, name: rawDevice, qty: newQty, unitPrice: newUnitPrice, total: newCashTotal, serial: newSerial }];
+    }
   }
 
   if (targetSale) {
@@ -1684,10 +1736,16 @@ function handleSaveInvoiceEdits() {
       targetSale.totalPrice = targetContract.totalWithInterest;
       targetSale.paidImmediately = targetContract.downPayment;
     }
+    // مزامنة تفاصيل الصنف في الفاتورة أحادية الصنف فقط؛ الفواتير متعددة الأصناف محفوظة دون تغيير بنودها.
+    if (Array.isArray(targetSale.items) && targetSale.items.length === 1) {
+      const oldItem = targetSale.items[0] || {};
+      targetSale.items = [{ ...oldItem, name: rawDevice, qty: newQty, unitPrice: newUnitPrice, total: newCashTotal, serial: newSerial }];
+    }
   }
 
   setStoredContracts(contracts);
   setStoredSales(sales);
+  currentEditingInvoiceMultiItem = false;
   closeModal('editSaleInvoiceModal');
   renderDashboard();
   renderInstallmentsTable();
@@ -1729,6 +1787,10 @@ function renderSuppliersTable() {
           </span>
         </div>
         <p class="text-[10px] text-slate-400 mt-1">${sup.phone}</p>
+        <div class="flex gap-2 mt-2" onclick="event.stopPropagation()">
+          <button onclick="editSupplierProfile('${sup.id}')" class="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">تعديل المورد ✏️</button>
+          <button onclick="deleteSupplierProfile('${sup.id}')" class="px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-bold">حذف المورد 🗑️</button>
+        </div>
       </div>
     `;
   });
@@ -1758,7 +1820,8 @@ function renderSelectedSupplierDetails() {
         <td class="p-2.5 font-bold">${itemTot.toLocaleString()} ج</td>
         <td class="p-2.5 text-emerald-600 dark:text-emerald-400 font-bold">${itemPd.toLocaleString()} ج</td>
         <td class="p-2.5 text-rose-600 dark:text-rose-400 font-bold">${Math.max(0, itemTot - itemPd).toLocaleString()} ج</td>
-        <td class="p-2.5 text-center">
+        <td class="p-2.5 text-center whitespace-nowrap">
+          <button onclick="editSupplierItem('${sup.id}', '${it.id}')" class="text-amber-500 hover:text-amber-400 ml-2" title="تعديل بند الفاتورة"><i class="fa-solid fa-pen-to-square"></i></button>
           <button onclick="deleteSupplierItem('${sup.id}', '${it.id}')" class="text-rose-500 hover:text-rose-400" title="حذف (يتطلب باسورد)"><i class="fa-solid fa-trash-can"></i></button>
         </td>
       </tr>
@@ -1792,7 +1855,7 @@ function renderSelectedSupplierDetails() {
             <th class="p-2.5">الإجمالي</th>
             <th class="p-2.5 text-emerald-600">المدفوع</th>
             <th class="p-2.5 text-rose-500">المتبقي</th>
-            <th class="p-2.5 text-center">حذف</th>
+            <th class="p-2.5 text-center">تعديل / حذف</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
@@ -1801,6 +1864,74 @@ function renderSelectedSupplierDetails() {
       </table>
     </div>
   `;
+}
+
+function editSupplierProfile(supId) {
+  requireOwnerAuth(() => {
+    const suppliers = getDetailedSuppliers();
+    const sup = suppliers.find(s => s.id === supId);
+    if (!sup) return;
+    const name = prompt('اسم المورد:', sup.name || '');
+    if (name === null) return;
+    const phone = prompt('رقم هاتف المورد:', sup.phone || '');
+    if (phone === null) return;
+    const address = prompt('عنوان المورد:', sup.address || '');
+    if (address === null) return;
+    if (!name.trim() || !phone.trim()) { alert('اسم المورد ورقم الهاتف مطلوبان.'); return; }
+    sup.name = name.trim(); sup.phone = phone.trim(); sup.address = address.trim();
+    setDetailedSuppliers(suppliers);
+    renderSuppliersTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم تعديل بيانات المورد بنجاح.', 'success');
+  });
+}
+
+function deleteSupplierProfile(supId) {
+  requireOwnerAuth(() => {
+    const suppliers = getDetailedSuppliers();
+    const sup = suppliers.find(s => s.id === supId);
+    if (!sup) return;
+    if ((sup.items || []).length) {
+      alert('لا يمكن حذف المورد لوجود فواتير توريد وأصناف مرتبطة به. يمكنك تعديل بياناته بدلاً من ذلك.');
+      return;
+    }
+    if (!confirm(`تأكيد حذف المورد (${sup.name})؟`)) return;
+    setDetailedSuppliers(suppliers.filter(s => s.id !== supId));
+    if (selectedSupplierId === supId) selectedSupplierId = null;
+    renderSuppliersTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم حذف المورد.', 'success');
+  });
+}
+
+function editSupplierItem(supId, itemId) {
+  requireOwnerAuth(() => {
+    const suppliers = getDetailedSuppliers();
+    const sup = suppliers.find(s => s.id === supId);
+    const item = sup && (sup.items || []).find(it => it.id === itemId);
+    if (!item) return;
+    const name = prompt('اسم الصنف:', item.name || '');
+    if (name === null) return;
+    const barcode = prompt('الباركود:', item.barcode || '');
+    if (barcode === null) return;
+    const qtyText = prompt('الكمية الواردة:', String(item.qty || 1));
+    if (qtyText === null) return;
+    const priceText = prompt('سعر شراء الوحدة:', String(item.unitPrice || 0));
+    if (priceText === null) return;
+    const date = prompt('تاريخ التوريد:', item.date || '');
+    if (date === null) return;
+    const qty = parseInt(qtyText, 10), unitPrice = parseFloat(priceText);
+    if (!name.trim() || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
+      alert('راجع اسم الصنف والكمية وسعر الشراء.'); return;
+    }
+    const paid = parseFloat(item.paid) || 0;
+    const total = qty * unitPrice;
+    if (paid > total) { alert('إجمالي الفاتورة بعد التعديل أقل من المبلغ المدفوع بالفعل. قلل المدفوع أو ارفع الكمية/السعر.'); return; }
+    item.name = name.trim(); item.barcode = barcode.trim(); item.qty = qty;
+    item.unitPrice = unitPrice; item.total = total; item.remaining = total - paid;
+    item.date = date.trim();
+    setDetailedSuppliers(suppliers);
+    renderSuppliersTable(); renderInventoryTable(); renderDashboard();
+    showToast('تم تعديل بند فاتورة التوريد وتحديث المخزن.', 'success');
+  });
 }
 
 function handleCreateSupplierProfile() {
@@ -1924,6 +2055,9 @@ function deleteSupplierItem(supId, itemId) {
     const suppliers = getDetailedSuppliers();
     const sup = suppliers.find(s => s.id === supId);
     if (sup) {
+      const item = (sup.items || []).find(it => it.id === itemId);
+      if (!item) return;
+      if (!confirm(`تأكيد حذف الصنف (${item.name}) من فاتورة المورد؟ سيتم حذفه من رصيد المخزن أيضاً.`)) return;
       sup.items = sup.items.filter(it => it.id !== itemId);
       setDetailedSuppliers(suppliers);
       renderSuppliersTable();
@@ -2006,7 +2140,11 @@ function renderInventoryTable() {
           <input type="number" id="cash_price_input_${item.itemId}" value="${item.cashPrice}" class="w-24 bg-slate-50 dark:bg-[#090d16] border border-slate-300 dark:border-slate-700 rounded-lg p-1 text-slate-900 dark:text-white text-xs font-bold text-center">
         </td>
         <td class="p-2.5 text-center">
-          <button onclick="updateItemSellingPrice('${safeName}', '${item.itemId}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow" title="تعديل السعر (محمي برقم سري)">تحديث 🔒</button>
+          <div class="flex flex-wrap justify-center gap-1">
+            <button onclick="updateItemSellingPrice('${safeName}', '${item.itemId}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow" title="تعديل سعر البيع">السعر 🔒</button>
+            <button onclick="editInventoryItem('${item.supplierId}', '${item.itemId}')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold" title="تعديل الصنف">تعديل ✏️</button>
+            <button onclick="deleteSupplierItem('${item.supplierId}', '${item.itemId}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold" title="حذف الصنف">حذف 🗑️</button>
+          </div>
         </td>
       </tr>
     `;
@@ -2023,6 +2161,11 @@ function renderInventoryTable() {
   }
 
   tbody.innerHTML = rowsHtml.join('');
+}
+
+function editInventoryItem(supId, itemId) {
+  // تعديل الصنف من المخزن يحدّث سجل التوريد الأصلي حتى تظل حسابات المورد صحيحة.
+  editSupplierItem(supId, itemId);
 }
 
 function updateItemSellingPrice(itemName, itemId) {
@@ -2548,287 +2691,4 @@ function executeSendWhatsAppTemplate(type) {
 
   const instRequiredAmount = nextDueInst ? (nextDueInst.amount - (nextDueInst.paidActual || 0)) : (c.monthlyAmount || 0);
   const instNumber = nextDueInst ? nextDueInst.number : (paidCount + 1);
-  const instDueDate = nextDueInst ? nextDueInst.dueDate : '--';
-
-  let msg = '';
-  if (type === 'friendly') {
-    msg = `تحية طيبة أستاذ ${c.customerName} من معرض أولاد العبد للأجهزة الكهربائية 🌸\n` +
-          `نود تذكير سيادتكم بميعاد سداد القسط الشهري المستحق:\n` +
-          `━━━━━━━━━━━━━━━━━━━\n` +
-          `📌 القسط المطلوب سداده: القسط رقم (#${instNumber}) بمبلغ (${instRequiredAmount.toLocaleString()} ج.م)\n` +
-          `📅 تاريخ الاستحقاق: ${instDueDate}\n` +
-          `📦 عن شراء: ${c.deviceName}\n` +
-          `━━━━━━━━━━━━━━━━━━━\n` +
-          `• إجمالي باقي العقد كاملاً: ${(c.remainingAmount || 0).toLocaleString()} ج.م\n\n` +
-          `شاكرين لحسن تعاونكم والتزامكم الراقي 🤝`;
-  } else if (type === 'formal') {
-    msg = `إشعار رسمي باستحقاق قسط ⚠️\n` +
-          `السيد / ${c.customerName} المحترم (كود: #${c.clientCode || 1})\n` +
-          `يرجى التكرم بسداد القسط المستحق طرفكم لمعرض أولاد العبد:\n` +
-          `━━━━━━━━━━━━━━━━━━━\n` +
-          `💵 القسط المطلوب: (${instRequiredAmount.toLocaleString()} ج.م) - القسط (#${instNumber})\n` +
-          `📅 مستحق بتاريخ: ${instDueDate}\n` +
-          `• إجمالي المتبقي لإغلاق الحساب: ${(c.remainingAmount || 0).toLocaleString()} ج.م\n\n` +
-          `شاكرين سرعة التوجه للمعرض للسداد.`;
-  } else {
-    msg = `🛑 إنذار نهائي بالسداد\n` +
-          `إلى العميل / ${c.customerName} والضامن (${c.guarantorName || 'المحترم'})\n` +
-          `نحيطكم علماً بتأخركم عن سداد القسط رقم (#${instNumber}) بمبلغ (${instRequiredAmount.toLocaleString()} ج.م) والخاص بشراء (${c.deviceName}).\n` +
-          `إجمالي المديونية المتبقية: ${(c.remainingAmount || 0).toLocaleString()} ج.م.\n\n` +
-          `يرجى التوجه لمقر المعرض خلال 48 ساعة لتسوية القسط تجنباً للإجراءات القانونية.`;
-  }
-
-  closeModal('chooseWhatsAppTemplateModal');
-  window.open(`https://wa.me/2${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
-}
-
-function normalizePhoneKey(rawPhone) {
-  return String(rawPhone || '').replace(/[^0-9]/g, '');
-}
-
-function getUniqueCustomersList(searchFilter = '') {
-  const contracts = getStoredContracts();
-  const sales = getStoredSales();
-  const clientsMap = {};
-
-  sales.forEach(s => {
-    const cleanKey = normalizePhoneKey(s.customerPhone);
-    if (!cleanKey) return;
-    if (!clientsMap[cleanKey]) {
-      clientsMap[cleanKey] = {
-        key: cleanKey,
-        name: (s.customerName || 'عميل').trim(),
-        phone: String(s.customerPhone || '').trim(),
-        type: s.type || 'كاش',
-        totalBought: 0
-      };
-    }
-    clientsMap[cleanKey].totalBought += (parseFloat(s.totalPrice) || 0);
-  });
-
-  contracts.forEach(c => {
-    const cleanKey = normalizePhoneKey(c.customerPhone);
-    if (!cleanKey) return;
-    if (!clientsMap[cleanKey]) {
-      clientsMap[cleanKey] = {
-        key: cleanKey,
-        name: (c.customerName || 'عميل').trim(),
-        phone: String(c.customerPhone || '').trim(),
-        type: 'تقسيط',
-        totalBought: parseFloat(c.totalWithInterest) || 0
-      };
-    }
-    clientsMap[cleanKey].code = c.clientCode;
-  });
-
-  return Object.values(clientsMap).filter(cl =>
-    !searchFilter || cl.name.toLowerCase().includes(searchFilter) || cl.key.includes(searchFilter) || cl.phone.includes(searchFilter)
-  );
-}
-
-function renderCustomersDirectory() {
-  const tbody = document.getElementById('customersDirectoryTableBody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-
-  const search = (document.getElementById('customersSearchInput')?.value || '').trim().toLowerCase();
-  const list = getUniqueCustomersList(search);
-
-  if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">لا يوجد عملاء مسجلين.</td></tr>`;
-    updateSelectedCustomersCounter();
-    return;
-  }
-
-  list.forEach((cl, idx) => {
-    const isChecked = selectedBulkCustomersSet.has(cl.key);
-    const safeName = cl.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    tbody.innerHTML += `
-      <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/50 transition ${isChecked ? 'bg-emerald-500/5' : ''}">
-        <td class="p-3 text-center">
-          <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSingleCustomerSelection('${cl.key}', this.checked)" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer">
-        </td>
-        <td class="p-3 font-mono font-bold text-blue-600 dark:text-cyan-400">#${cl.code || (idx + 1)}</td>
-        <td class="p-3 font-bold text-slate-900 dark:text-white cursor-pointer" onclick="toggleSingleCustomerSelection('${cl.key}', ${!isChecked})">${cl.name}</td>
-        <td class="p-3 font-mono text-slate-600 dark:text-slate-300">${cl.phone}</td>
-        <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cl.type === 'كاش' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}">${cl.type}</span></td>
-        <td class="p-3 font-bold text-slate-900 dark:text-white">${cl.totalBought.toLocaleString()} ج.م</td>
-        <td class="p-3 text-center">
-          <button onclick="sendPromoWhatsAppToCustomer('${safeName}', '${cl.phone}')" class="px-3 py-1 bg-emerald-600/15 hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white border border-emerald-500/30 rounded-xl text-xs font-bold transition flex items-center gap-1.5 mx-auto">
-            <i class="fa-brands fa-whatsapp"></i> إرسال
-          </button>
-        </td>
-      </tr>
-    `;
-  });
-
-  updateSelectedCustomersCounter();
-}
-
-function toggleSingleCustomerSelection(cleanKey, isChecked) {
-  if (isChecked) selectedBulkCustomersSet.add(cleanKey);
-  else selectedBulkCustomersSet.delete(cleanKey);
-  renderCustomersDirectory();
-}
-
-function selectAllVisibleCustomers(shouldSelect) {
-  const search = (document.getElementById('customersSearchInput')?.value || '').trim().toLowerCase();
-  const list = getUniqueCustomersList(search);
-  list.forEach(cl => {
-    if (shouldSelect) selectedBulkCustomersSet.add(cl.key);
-    else selectedBulkCustomersSet.delete(cl.key);
-  });
-  renderCustomersDirectory();
-}
-
-function updateSelectedCustomersCounter() {
-  const badge = document.getElementById('selectedCustomersCountBadge');
-  if (badge) badge.innerText = selectedBulkCustomersSet.size;
-
-  const search = (document.getElementById('customersSearchInput')?.value || '').trim().toLowerCase();
-  const list = getUniqueCustomersList(search);
-  const masterCb = document.getElementById('selectAllCustomersCheckbox');
-  if (masterCb) {
-    masterCb.checked = list.length > 0 && list.every(cl => selectedBulkCustomersSet.has(cl.key));
-  }
-}
-
-function startBulkWhatsAppCampaign() {
-  const allCustomers = getUniqueCustomersList('');
-  bulkWhatsAppQueueList = allCustomers.filter(cl => selectedBulkCustomersSet.has(cl.key));
-
-  if (bulkWhatsAppQueueList.length === 0) {
-    alert('يرجى تحديد عميل واحد على الأقل من القائمة (أو اضغط "تحديد الكل") لإرسال الحملة.');
-    return;
-  }
-
-  bulkWhatsAppCurrentIndex = 0;
-  renderBulkQueueStepUI();
-  openModal('bulkWhatsAppQueueModal');
-}
-
-function renderBulkQueueStepUI() {
-  const total = bulkWhatsAppQueueList.length;
-  if (bulkWhatsAppCurrentIndex >= total) {
-    closeModal('bulkWhatsAppQueueModal');
-    showToast(`تم الانتهاء من إرسال الحملة لجميع العملاء المحددين (${total} عميل) 🎉`, 'success');
-    return;
-  }
-
-  const customer = bulkWhatsAppQueueList[bulkWhatsAppCurrentIndex];
-  const template = localStorage.getItem(STORAGE_KEY_PROMO_TEMPLATE) ||
-    `تحية طيبة من معرض أولاد العبد للأجهزة الكهربائية والمنزلية 🏢\nيسعدنا إبلاغ سيادتكم بوصول تشكيلة جديدة من الأجهزة بأفضل الأسعار وأنظمة تقسيط ميسرة!\nتشرفنا زيارتكم في المعرض للاستفادة من العروض ✨`;
-
-  const fullMsg = `أهلاً بحضرتك أستاذ ${customer.name} 🌸\n` + template;
-
-  const progressText = document.getElementById('bulkWaProgressText');
-  if (progressText) progressText.innerText = `${bulkWhatsAppCurrentIndex + 1} من ${total}`;
-
-  const progressBar = document.getElementById('bulkWaProgressBar');
-  if (progressBar) progressBar.style.width = `${Math.round(((bulkWhatsAppCurrentIndex + 1) / total) * 100)}%`;
-
-  const nameEl = document.getElementById('bulkWaCurrentName');
-  if (nameEl) nameEl.innerText = customer.name;
-
-  const phoneEl = document.getElementById('bulkWaCurrentPhone');
-  if (phoneEl) phoneEl.innerText = customer.phone;
-
-  const msgEl = document.getElementById('bulkWaPreviewMsg');
-  if (msgEl) msgEl.innerText = fullMsg;
-
-  const btnEl = document.getElementById('bulkWaSendNextBtn');
-  if (btnEl) {
-    const isLast = (bulkWhatsAppCurrentIndex === total - 1);
-    btnEl.innerHTML = isLast
-      ? `<i class="fa-brands fa-whatsapp text-base"></i> إرسال للعميل الأخير وإنهاء الحملة ✔`
-      : `<i class="fa-brands fa-whatsapp text-base"></i> إرسال لـ (${customer.name}) والانتقال للتالي ⬅️`;
-  }
-}
-
-function sendCurrentAndAdvanceBulkQueue() {
-  const customer = bulkWhatsAppQueueList[bulkWhatsAppCurrentIndex];
-  if (!customer) return;
-  sendPromoWhatsAppToCustomer(customer.name, customer.phone);
-  bulkWhatsAppCurrentIndex++;
-  renderBulkQueueStepUI();
-}
-
-function skipCurrentInBulkQueue() {
-  bulkWhatsAppCurrentIndex++;
-  renderBulkQueueStepUI();
-}
-
-function openBroadcastPromoModal() {
-  const saved = localStorage.getItem(STORAGE_KEY_PROMO_TEMPLATE) || 
-`عميلنا العزيز 🌸\nتحية طيبة من معرض أولاد العبد للأجهزة الكهربائية والمنزلية 🏢\nيسعدنا إبلاغ سيادتكم بوصول تشكيلة جديدة من الأجهزة بأفضل الأسعار وأنظمة تقسيط ميسرة!\nتشرفنا زيارتكم في المعرض للاستفادة من العروض ✨`;
-  const el = document.getElementById('promoCustomMessageInput');
-  if (el) el.value = saved;
-  openModal('broadcastPromoModal');
-}
-
-function saveAndApplyPromoMessage() {
-  const el = document.getElementById('promoCustomMessageInput');
-  if (el) localStorage.setItem(STORAGE_KEY_PROMO_TEMPLATE, el.value.trim());
-  closeModal('broadcastPromoModal');
-  showToast('تم حفظ نص العرض بنجاح ✔', 'success');
-}
-
-function sendPromoWhatsAppToCustomer(name, phone) {
-  const template = localStorage.getItem(STORAGE_KEY_PROMO_TEMPLATE) || 'أقوى العروض من معرض أولاد العبد للأجهزة الكهربائية!';
-  const cleanPhone = normalizePhoneKey(phone);
-  window.open(`https://wa.me/2${cleanPhone}?text=${encodeURIComponent(`أهلاً بحضرتك أستاذ ${name} 🌸\n` + template)}`, '_blank');
-}
-
-// =================== ماسح الباركود ===================
-function openBarcodeScanner(targetMode) {
-  currentTargetInputIdForScanner = targetMode;
-  openModal('barcodeScannerModal');
-  const config = { fps: 15, qrbox: { width: 250, height: 160 } };
-  html5QrCodeScannerInstance = new Html5Qrcode("barcode-scanner-box");
-  html5QrCodeScannerInstance.start({ facingMode: "environment" }, config, (decoded) => {
-    closeBarcodeScanner();
-    if (currentTargetInputIdForScanner === 'home_inquiry') {
-      executeDeviceInquiryByBarcode(decoded.trim());
-    } else {
-      const inEl = document.getElementById(currentTargetInputIdForScanner);
-      if (inEl) inEl.value = decoded.trim();
-    }
-  }, () => {}).catch(() => { alert("تعذر فتح الكاميرا."); closeBarcodeScanner(); });
-}
-
-function closeBarcodeScanner() {
-  if (html5QrCodeScannerInstance) {
-    html5QrCodeScannerInstance.stop().then(() => { html5QrCodeScannerInstance.clear(); html5QrCodeScannerInstance = null; }).catch(() => { html5QrCodeScannerInstance = null; });
-  }
-  closeModal('barcodeScannerModal');
-}
-
-function executeDeviceInquiryByBarcode(barcode) {
-  const inventory = buildDynamicInventory();
-  const item = inventory.find(i => (i.barcode && i.barcode.toLowerCase() === barcode.toLowerCase()) || (i.name && i.name.toLowerCase().includes(barcode.toLowerCase())));
-  const content = document.getElementById('deviceInquiryResultContent');
-  if (!content) return;
-
-  if (!item) {
-    lastInquiredDeviceObject = null;
-    content.innerHTML = `<div class="p-4 bg-rose-500/10 text-rose-500 rounded-2xl text-center text-xs">الصنف غير مسجل بالمخزن!</div>`;
-  } else {
-    lastInquiredDeviceObject = item;
-    content.innerHTML = `
-      <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-2xl space-y-2 text-xs">
-        <h4 class="font-bold text-slate-900 dark:text-white">${item.name}</h4>
-        <p>المورد: ${item.supplierName} | باركود: ${item.barcode}</p>
-        <p>الرصيد المتاح: <b class="text-blue-600 dark:text-cyan-400">${item.currentQty} قطع</b></p>
-        <p>سعر الكاش: <b class="text-emerald-600 dark:text-emerald-400">${item.cashPrice.toLocaleString()} ج</b></p>
-      </div>
-    `;
-  }
-  openModal('deviceInquiryModal');
-}
-
-function proceedToSellInquiredDevice() {
-  if (!lastInquiredDeviceObject) return;
-  closeModal('deviceInquiryModal');
-  openModal('newSaleModal');
-  applyDeviceFromStock(lastInquiredDeviceObject.itemId);
-      }
+  const instDueDate = nextDueInst ? nextDueIn
