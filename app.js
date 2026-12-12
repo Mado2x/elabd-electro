@@ -18,22 +18,22 @@ const STORAGE_KEY_STAFF_USERS = 'elabd_staff_users_v6';
 const STORAGE_KEY_CURRENT_USER = 'elabd_current_user_v6';
 
 let currentSupplierShipmentCart = [];
-let currentSaleInvoiceCart = [];
-let selectedSupplierId = null;
-let currentCollectingContractId = null;
-let currentCollectingInstallmentNum = null;
-let currentCollectingFullAmount = 0;
-let currentCollectingRemainingAmount = 0;
-let currentContractForWhatsApp = null;
-let activeCustomerPhoneForProfile = null;
-let activeInvoiceIdInProfile = null;
-let currentEditingInvoiceId = null;
-let currentStrictSelectedDevice = null;
-let currentViewedSaleIdForPrint = null;
-let html5QrCodeScannerInstance = null;
-let currentTargetInputIdForScanner = null;
-let lastInquiredDeviceObject = null;
-let toastTimeoutInstance = null;
+let  currentSaleInvoiceCart = [ ] ;
+let  selectedSupplierId = null ;
+let  currentCollectingContractId = null ;
+let  currentCollectingInstallmentNum = null ;
+let  currentCollectingFullAmount = 0 ;
+let  currentCollectingRemainingAmount = 0 ;
+let  currentContractForWhatsApp = null ;
+let  activeCustomerPhoneForProfile = null ;
+let  activeInvoiceIdInProfile = null ;
+let  currentEditingInvoiceId = null ;
+let  currentStrictSelectedDevice = null ;
+let  currentViewedSaleIdForPrint = null ;
+let  html5QrCodeScannerInstance = null ;
+let  currentTargetInputIdForScanner = null ;
+let  lastInquiredDeviceObject = null ;
+let  toastTimeoutInstance = null ;
 
 let selectedBulkCustomersSet = new Set();
 let bulkWhatsAppQueueList = [];
@@ -94,7 +94,7 @@ function updateUserSessionUI() {
   if (badge) {
     badge.innerHTML = user.role === 'admin'
       ? `<i class="fa-solid fa-shield-halved text-amber-500 ml-1"></i> ${user.name} (أدمن)`
-      : `<i class="fa-solid fa-user text-cyan-400 ml-1"></i> ${user.name} (موظف)`;
+      : `<i class="fa-solid fa-user text-cyan-400 ml-1"></i> ${user.name} (مدير المعرض)`;
   }
 }
 
@@ -118,7 +118,7 @@ function handleUserLogin() {
   }));
   if (pInput) pInput.value = '';
   updateUserSessionUI();
-  showToast(`مرحباً ${account.name} (${account.role === 'admin' ? 'أدمن' : 'موظف'})`, 'success');
+  showToast(`مرحباً ${account.name} (${account.role === 'admin' ? 'أدمن' : 'مدير المعرض'})`, 'success');
 }
 
 function logoutCurrentUser() {
@@ -149,7 +149,7 @@ function changeOwnerPasswordModal() {
         <div class="text-right space-y-2.5 text-xs">
           <label class="block font-bold">كلمة مرور عماد (أدمن):</label>
           <input id="swalEmadPass" type="password" class="swal2-input m-0 w-full text-xs" value="${users.emad.password}">
-          <label class="block font-bold pt-1">كلمة مرور مهاب (موظف):</label>
+          <label class="block font-bold pt-1">كلمة مرور مهاب (مدير المعرض):</label>
           <input id="swalMohabPass" type="password" class="swal2-input m-0 w-full text-xs" value="${users.mohab.password}">
         </div>
       `,
