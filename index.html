@@ -438,7 +438,7 @@
             <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <i class="fa-solid fa-boxes-stacked text-amber-500 dark:text-amber-400"></i> جرد المخزن وأرصدة الأجهزة
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">الأجهزة التي يصل رصيدها إلى 3 قطع أو أقل يظهر لها تنبيه نواقص فوري (تحديث الأسعار للأدمن فقط).</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">تحديد سعر الكاش ونسبة الربح والسعر الاستاندر (حد الفصال) للأدمن.</p>
           </div>
           <button onclick="exportInventoryToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-2 transition shadow">
             <i class="fa-solid fa-file-excel"></i> تصدير المخزن
@@ -459,7 +459,7 @@
                 <th class="p-3">المورد</th>
                 <th class="p-3 text-center">الرصيد المتاح</th>
                 <th class="p-3">سعر الشراء</th>
-                <th class="p-3 text-emerald-600 dark:text-emerald-400">سعر البيع الكاش المعتمد</th>
+                <th class="p-3 text-emerald-600 dark:text-emerald-400">سعر الكاش وحد الفصال</th>
                 <th class="p-3 text-center">إجراء</th>
               </tr>
             </thead>
@@ -630,7 +630,7 @@
 
   </main>
 
-  <!-- النوافذ المنبثقة والطباعة (نفس المودالات الأصلية) -->
+  <!-- النوافذ المنبثقة والطباعة -->
   <div id="dailyShiftModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
     <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-lg rounded-3xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -694,18 +694,25 @@
 
   <div id="printableReceiptArea" class="hidden"></div>
 
+  <!-- نافذة فاتورة بيع جديدة -->
   <div id="newSaleModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
     <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-2xl rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
         <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2.5"><span class="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 flex items-center justify-center text-sm"><i class="fa-solid fa-cart-plus"></i></span> إنشاء فاتورة بيع جديدة</h3>
         <button onclick="closeModal('newSaleModal')" class="text-slate-400 hover:text-slate-800 dark:hover:text-white p-1 rounded-xl transition"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">نظام البيع *</label>
-        <select id="saleTypeSelect" onchange="toggleInstallmentFields()" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-700 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 font-bold">
-          <option value="cash" selected>بيع كاش</option>
-          <option value="installment">بيع بالتقسيط</option>
-        </select>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">تاريخ البيع *</label>
+          <input type="date" id="saleDateInput" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-700 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 font-bold">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">نظام البيع *</label>
+          <select id="saleTypeSelect" onchange="toggleInstallmentFields()" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-700 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 font-bold">
+            <option value="cash" selected>بيع كاش</option>
+            <option value="installment">بيع بالتقسيط</option>
+          </select>
+        </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div><label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">اسم العميل *</label><input type="text" id="saleCustomerName" placeholder="مثال: محمود محمد" class="w-full bg-slate-50 dark:bg-[#080d19] border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-slate-900 dark:text-white text-xs outline-none focus:border-blue-500 transition"></div>
@@ -776,6 +783,7 @@
     </div>
   </div>
 
+  <!-- باقي النوافذ المنبثقة -->
   <div id="addNewSupplierProfileModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3.5">
     <div class="bg-white dark:bg-[#0e1628] border border-slate-200 dark:border-slate-700/80 w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -1039,4 +1047,4 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="app.js"></script>
 </body>
-</html>
+  </html>
