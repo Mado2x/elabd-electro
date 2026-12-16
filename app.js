@@ -1228,4 +1228,4 @@ function handleHomeBarcodeInquiry(code) {
 function proceedToSellInquiredDevice() {
   closeModal('deviceInquiryModal'); openModal('newSaleModal');
   if (lastInquiredDeviceObject) applyDeviceFromStock(lastInquiredDeviceObject.itemId);
-  }
+}
