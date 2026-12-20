@@ -1220,4 +1220,84 @@ function printCurrentViewedSaleInvoice() {
   const rows = parseItemsFromRecord(sale).map(it => `<tr><td>${it.qty}</td><td>${it.name}</td><td>${(it.unitPrice || 0).toLocaleString()}</td><td>${(it.total || 0).toLocaleString()}</td></tr>`).join('');
   windowPrintReceiptHTML(`<div style="text-align:center;font-size:12px;direction:rtl;"><h2>معرض أولاد العبد</h2><p>فاتورة #${sale.id} (${sale.type})</p><p>العميل: ${sale.customerName} | ${sale.customerPhone}</p><p>${sale.date}</p><hr><table style="width:100%;font-size:11px;text-align:right;"><thead><tr><th>العدد</th><th>الصنف</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table><hr><p>الإجمالي: <b>${(sale.totalPrice || 0).toLocaleString()} ج.م</b></p></div>`);
 }
-function windowPrintReceiptHTML(htmlContent) { const area = document.getElementById('printableReceiptArea'); area.innerHTML = htmlContent; area.c
+function windowPrintReceiptHTML(htmlContent) { const area = document.getElementById('printableReceiptArea'); area.innerHTML = htmlContent; area.classList.remove('hidden'); window.print(); area.classList.add('hidden'); }
+
+function openBarcodeScanner(targetInputId) {
+  currentTargetInputIdForScanner = targetInputId; openModal('barcodeScannerModal');
+  if (!window.Html5Qrcode) { document.getElementById('scannerInstructionText').innerText = 'مكتبة الكاميرا غير محملة.'; return; }
+  if (html5QrCodeScannerInstance) closeBarcodeScanner();
+  html5QrCodeScannerInstance = new Html5Qrcode("barcode-scanner-box");
+  html5QrCodeScannerInstance.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 220, height: 120 } }, (decodedText) => {
+    const code = decodedText.trim(); closeBarcodeScanner();
+    if (currentTargetInputIdForScanner === 'home_inquiry') handleHomeBarcodeInquiry(code);
+    else { const inp = document.getElementById(currentTargetInputIdForScanner); if (inp) inp.value = code; }
+  }).catch(() => { document.getElementById('scannerInstructionText').innerText = 'تعذر الوصول للكاميرا.'; });
+}
+function closeBarcodeScanner() {
+  if (html5QrCodeScannerInstance) { html5QrCodeScannerInstance.stop().then(() => { html5QrCodeScannerInstance.clear(); html5QrCodeScannerInstance = null; }).catch(() => {}); }
+  closeModal('barcodeScannerModal');
+}
+function handleHomeBarcodeInquiry(code) {
+  const found = buildDynamicInventory().find(i => i.barcode === code || i.itemId === code);
+  lastInquiredDeviceObject = found || null;
+  document.getElementById('deviceInquiryResultContent').innerHTML = found ? `<div class="space-y-2 text-xs"><p>الصنف: <b>${found.name}</b></p><p>الرصيد: <b>${found.currentQty}</b></p><p>سعر الكاش: <b>${found.cashPrice.toLocaleString()} ج.م</b></p></div>` : `<p class="text-xs text-rose-500 text-center py-4">لم يتم العثور على صنف بالباركود (${code}).</p>`;
+  openModal('deviceInquiryModal');
+}
+function proceedToSellInquiredDevice() {
+  closeModal('deviceInquiryModal'); openModal('newSaleModal');
+  if (lastInquiredDeviceObject) applyDeviceFromStock(lastInquiredDeviceObject.itemId);
+}
+
+// =================== تعديل وحذف الفواتير والأسعار ===================
+let editItems = [], editOriginal = [];
+function nextId(prefix, list) { return prefix + (list.reduce((m, x) => Math.max(m, parseInt(String(x.id).replace(prefix, ''), 10) || 0), 0) + 1); }
+function addMonths(dateStr, n) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+}
+function resetSaleDates() {
+  const today = getFormattedDateTimeNow().date;
+  document.getElementById('saleDateInput').value = today;
+  document.getElementById('instStartDate').value = addMonths(today, 1);
+}
+function getMinPrices() { try { return JSON.parse(localStorage.getItem('elabd_min_prices_v1')) || {}; } catch (e) { return {}; } }
+function getMinPrice(name) { return getMinPrices()[name] || 0; }
+function syncPrice(id, buy, from) {
+  const price = document.getElementById(`cash_price_input_${id}`), pct = document.getElementById(`pct_input_${id}`);
+  if (from === 'pct') price.value = Math.round(buy * (1 + (parseFloat(pct.value) || 0) / 100));
+  else if (buy) pct.value = +((price.value / buy - 1) * 100).toFixed(2);
+}
+function saleLines(sale) {
+  const items = parseItemsFromRecord(sale).map(i => ({ ...i, qty: parseInt(i.qty) || 1 }));
+  const sum = items.reduce((t, i) => t + i.qty * (i.unitPrice || 0), 0);
+  return items.map(i => ({ itemId: i.itemId, name: i.name, qty: i.qty, revenue: Math.round((parseFloat(sale.totalPrice) || 0) * (sum ? i.qty * (i.unitPrice || 0) / sum : 1 / items.length)) }));
+}
+function renderEditItems() {
+  editItems.forEach((i, k) => { if (i.key === undefined) i.key = k; });
+  document.getElementById('editItemsBox').innerHTML = editItems.map((i, k) => `<div class="border rounded-2xl p-2 text-xs space-y-1"><div class="flex justify-between"><b>${i.name}</b><button onclick="removeEditItem(${k})" class="text-rose-600">حذف الصنف</button></div><div class="grid grid-cols-3 gap-1">${[['qty', 'العدد'], ['unitPrice', 'سعر الوحدة'], ['serial', 'السيريال']].map(([f, label]) => `<label>${label}<input value="${i[f] ?? ''}" type="${f === 'serial' ? 'text' : 'number'}" oninput="updateEditItem(${k}, '${f}', this.value)" class="w-full bg-transparent border rounded-lg p-1"></label>`).join('')}</div></div>`).join('');
+  calculateEditInvoiceMath();
+}
+function updateEditItem(k, field, value) { editItems[k][field] = field === 'serial' ? value : (parseFloat(value) || 0); calculateEditInvoiceMath(); }
+function removeEditItem(k) {
+  if (editItems.length === 1) { alert('هذا آخر صنف، استخدم "حذف" للفاتورة كلها.'); return; }
+  editItems.splice(k, 1); renderEditItems();
+}
+function deleteInvoice(saleId) {
+  requireOwnerAuth(() => {
+    const sales = getStoredSales(), contracts = getStoredContracts();
+    const sale = sales.find(s => s.id === saleId); if (!sale) return;
+    const cnt = contracts.find(c => c.id === sale.contractId);
+    const collected = (cnt?.installments || []).reduce((t, i) => t + (i.paidActual || 0), 0);
+    const money = (parseFloat(sale.paidImmediately) || 0) + collected;
+    if (!confirm(`حذف الفاتورة ${saleId}؟\nالأصناف سترجع للمخزن، وسيُخصم ${money.toLocaleString()} ج.م من الخزنة.`)) return;
+    setStoredSales(sales.filter(s => s !== sale));
+    if (cnt) setStoredContracts(contracts.filter(c => c !== cnt));
+    logActionToActiveShift('sale', 'حذف فاتورة', `${saleId} - ${sale.customerName}`, -(parseFloat(sale.paidImmediately) || 0));
+    refreshAllViews(); showToast('تم حذف الفاتورة ورجوع الأصناف للمخزن.', 'success');
+  });
+}
+function refreshAllViews() {
+  invalidateInventoryCache();
+  renderDashboard(); renderInventoryTable(); renderInstallmentsTable(); renderSalesTable(); renderCustomersDirectory(); renderAnnualReportsView();
+}
