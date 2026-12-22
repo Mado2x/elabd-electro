@@ -18,22 +18,22 @@ const STORAGE_KEY_STAFF_USERS = 'elabd_staff_users_v6';
 const STORAGE_KEY_CURRENT_USER = 'elabd_current_user_v6';
 
 let currentSupplierShipmentCart = [];
-let  currentSaleInvoiceCart = [ ] ;
-let  selectedSupplierId = null ;
-let  currentCollectingContractId = null ;
-let  currentCollectingInstallmentNum = null ;
-let  currentCollectingFullAmount = 0 ;
-let  currentCollectingRemainingAmount = 0 ;
-let  currentContractForWhatsApp = null ;
-let  activeCustomerPhoneForProfile = null ;
-let  activeInvoiceIdInProfile = null ;
-let  currentEditingInvoiceId = null ;
-let  currentStrictSelectedDevice = null ;
-let  currentViewedSaleIdForPrint = null ;
-let  html5QrCodeScannerInstance = null ;
-let  currentTargetInputIdForScanner = null ;
-let  lastInquiredDeviceObject = null ;
-let  toastTimeoutInstance = null ;
+let currentSaleInvoiceCart = [];
+let selectedSupplierId = null;
+let currentCollectingContractId = null;
+let currentCollectingInstallmentNum = null;
+let currentCollectingFullAmount = 0;
+let currentCollectingRemainingAmount = 0;
+let currentContractForWhatsApp = null;
+let activeCustomerPhoneForProfile = null;
+let activeInvoiceIdInProfile = null;
+let currentEditingInvoiceId = null;
+let currentStrictSelectedDevice = null;
+let currentViewedSaleIdForPrint = null;
+let html5QrCodeScannerInstance = null;
+let currentTargetInputIdForScanner = null;
+let lastInquiredDeviceObject = null;
+let toastTimeoutInstance = null;
 
 let selectedBulkCustomersSet = new Set();
 let bulkWhatsAppQueueList = [];
@@ -350,7 +350,7 @@ function buildDynamicInventory() {
   const rawSup = localStorage.getItem(STORAGE_KEY_DETAILED_SUPPLIERS) || '';
   const rawSales = localStorage.getItem(STORAGE_KEY_SALES) || '';
   const rawPrices = localStorage.getItem(STORAGE_KEY_SELLING_PRICES) || '';
-  const currentKey = rawSup + '|' + rawSales + '|' + rawPrices + '|' + (localStorage.getItem('elabd_min_prices_v1') || ''); //`${rawSup.length}:${rawSales.length}:${rawPrices.length}:${rawSup.slice(0, 64)}:${rawSales.slice(0, 64)}:${rawPrices.slice(0, 64)}`;
+  const currentKey = rawSup + '|' + rawSales + '|' + rawPrices + '|' + (localStorage.getItem('elabd_min_prices_v1') || '');
   if (cachedInventoryResult && cachedInventoryKey === currentKey) return cachedInventoryResult;
 
   const suppliers = getDetailedSuppliers();
@@ -905,44 +905,150 @@ function calculateEditInvoiceMath() {
 }
 
 function handleSaveInvoiceEdits() {
-  const sales = getStoredSales(), contracts = getStoredContracts();
-  const sale = sales.find(s => s.id === currentEditingInvoiceId || s.contractId === currentEditingInvoiceId);
-  const cnt = contracts.find(c => c.id === currentEditingInvoiceId || (sale && c.id === sale.contractId));
-  const val = id => document.getElementById(id).value.trim();
-  const name = val('editCustomerNameInput'), phone = val('editCustomerPhoneInput');
-  if (!name || !phone || !editItems.length || editItems.some(i => !(i.qty > 0))) { alert('راجع اسم العميل والهاتف وكميات الأصناف.'); return; }
+  const sales = getStoredSales();
+  const contracts = getStoredContracts();
+
+  const saleIndex = sales.findIndex(
+    s => s.id === currentEditingInvoiceId || s.contractId === currentEditingInvoiceId
+  );
+  const sale = saleIndex !== -1 ? sales[saleIndex] : null;
+
+  const contractIndex = contracts.findIndex(
+    c => c.id === currentEditingInvoiceId || (sale && c.id === sale.contractId)
+  );
+  const cnt = contractIndex !== -1 ? contracts[contractIndex] : null;
+
+  if (!sale && !cnt) {
+    alert('تعذر العثور على الفاتورة المطلوب تعديلها.');
+    return;
+  }
+
+  const val = id => (document.getElementById(id)?.value || '').trim();
+  const name = val('editCustomerNameInput');
+  const phone = val('editCustomerPhoneInput');
+
+  if (!name || !phone) {
+    alert('يرجى إدخال اسم العميل ورقم الهاتف بشكل صحيح.');
+    return;
+  }
+
+  const sourceItems = editItems && editItems.length
+    ? editItems
+    : parseItemsFromRecord(sale || cnt).map(i => ({ ...i }));
+
+  if (!sourceItems.length || sourceItems.some(i => !(Number(i.qty) > 0))) {
+    alert('راجع كميات الأصناف داخل الفاتورة.');
+    return;
+  }
+
   const inventory = buildDynamicInventory();
-  for (const it of editItems) {
-    const old = editOriginal.find(o => o.key === it.key && o.name === it.name && o.serial === it.serial) || editOriginal.find(o => o.name === it.name);
+  for (const it of sourceItems) {
+    it.qty = Number(it.qty) || 1;
+    it.unitPrice = Number(it.unitPrice) || 0;
+    const old =
+      editOriginal.find(o => o.key === it.key && o.name === it.name && o.serial === it.serial) ||
+      editOriginal.find(o => o.name === it.name);
     const inv = inventory.find(d => d.itemId === it.itemId) || inventory.find(d => d.name === it.name);
-    const total = list => list.filter(x => x.name === it.name).reduce((t, x) => t + x.qty, 0);
-    if (inv && total(editItems) > inv.currentQty + total(editOriginal)) { alert(`الكمية غير متاحة في المخزن: ${it.name}`); return; }
-    if ((!old || old.unitPrice !== it.unitPrice) && it.unitPrice < getMinPrice(it.name)) { alert(`أقل سعر لـ ${it.name}: ${getMinPrice(it.name)}`); return; }
+    const total = list => list.filter(x => x.name === it.name).reduce((t, x) => t + (Number(x.qty) || 0), 0);
+
+    if (inv && total(sourceItems) > inv.currentQty + total(editOriginal)) {
+      alert(`الكمية غير متاحة في المخزن: ${it.name}`);
+      return;
+    }
+    if ((!old || Number(old.unitPrice) !== Number(it.unitPrice)) && it.unitPrice < getMinPrice(it.name)) {
+      alert(`أقل سعر لـ ${it.name}: ${getMinPrice(it.name)}`);
+      return;
+    }
     it.total = it.qty * it.unitPrice;
   }
-  const saleDate = val('editSaleDateInput') || (sale || cnt).rawDate;
-  const cash = editItems.reduce((t, i) => t + i.total, 0), qty = editItems.reduce((t, i) => t + i.qty, 0);
-  const common = { customerName: name, customerPhone: phone, items: editItems, quantity: qty, rawDate: saleDate,
-    deviceName: editItems.map(i => `${i.name} (عدد ${i.qty})`).join(' + '), rawDeviceName: editItems[0].name, serialNumber: editItems.map(i => i.serial || 'SN-AUTO').join(', ') };
+
+  const baseRecord = sale || cnt;
+  const saleDate = val('editSaleDateInput') || baseRecord.rawDate || localDateString();
+  const cash = sourceItems.reduce((t, i) => t + i.total, 0);
+  const qty = sourceItems.reduce((t, i) => t + i.qty, 0);
+
+  const common = {
+    customerName: name,
+    customerPhone: String(phone),
+    items: sourceItems,
+    quantity: qty,
+    rawDate: saleDate,
+    deviceName: sourceItems.map(i => `${i.name} (عدد ${i.qty})`).join(' + '),
+    rawDeviceName: sourceItems[0].name,
+    serialNumber: sourceItems.map(i => i.serial || 'SN-AUTO').join(', ')
+  };
+
   if (cnt) {
-    const down = parseFloat(val('editDownPaymentInput')) || 0, rate = parseFloat(val('editInterestRateInput')) || 0, months = parseInt(val('editMonthsInput')) || 10;
-    const base = Math.max(0, cash - down), interest = Math.round(base * rate / 100), total = down + base + interest, monthly = Math.round((base + interest) / months);
-    const start = val('editStartDateInput') || cnt.startDate;
-    if (start < saleDate) { alert('تاريخ أول قسط قبل تاريخ البيع.'); return; }
-    const collected = (cnt.installments || []).reduce((t, i) => t + (i.paidActual || 0), 0);
+    const down = parseFloat(val('editDownPaymentInput')) || 0;
+    const rate = parseFloat(val('editInterestRateInput')) || 0;
+    const months = Math.max(1, parseInt(val('editMonthsInput'), 10) || 10);
+    const base = Math.max(0, cash - down);
+    const interest = Math.round((base * rate) / 100);
+    const total = down + base + interest;
+    const monthly = Math.round((base + interest) / months);
+    const start = val('editStartDateInput') || cnt.startDate || addMonths(saleDate, 1);
+
+    if (start < saleDate) {
+      alert('تاريخ أول قسط لا يمكن أن يكون قبل تاريخ البيع.');
+      return;
+    }
+
+    const collected = (cnt.installments || []).reduce((t, i) => t + (parseFloat(i.paidActual) || 0), 0);
     if (total !== cnt.totalWithInterest || down !== cnt.downPayment || months !== cnt.months || start !== cnt.startDate) {
-      let left = collected; const lastPaid = (cnt.installments || []).map(i => i.paidDate).filter(Boolean).sort().pop() || null;
+      let left = collected;
+      const lastPaid = (cnt.installments || []).map(i => i.paidDate).filter(Boolean).sort().pop() || null;
       cnt.installments = Array.from({ length: months }, (_, k) => {
-        const paid = k === months - 1 ? left : Math.min(monthly, left); left -= paid;
-        return { number: k + 1, dueDate: addMonths(start, k), amount: monthly, paidActual: paid, paidDate: paid ? lastPaid : null, status: paid >= monthly && paid ? 'مدفوع بالكامل' : paid ? 'مدفوع جزئياً' : 'قادم' };
+        const paid = k === months - 1 ? left : Math.min(monthly, left);
+        left -= paid;
+        return {
+          number: k + 1,
+          dueDate: addMonths(start, k),
+          amount: monthly,
+          paidActual: paid,
+          paidDate: paid ? lastPaid : null,
+          status: paid >= monthly && paid ? 'مدفوع بالكامل' : paid ? 'مدفوع جزئياً' : 'قادم'
+        };
       });
     }
-    Object.assign(cnt, common, { invoiceDate: `${saleDate} (${cnt.time || ''})`, cashPrice: cash, downPayment: down, interestRate: rate, interestAmount: interest, months, startDate: start, totalWithInterest: total, monthlyAmount: monthly, paidAmount: down + collected, remainingAmount: Math.max(0, total - down - collected) });
+
+    contracts[contractIndex] = {
+      ...cnt,
+      ...common,
+      invoiceDate: `${saleDate} (${cnt.time || ''})`,
+      cashPrice: cash,
+      downPayment: down,
+      interestRate: rate,
+      interestAmount: interest,
+      months,
+      startDate: start,
+      totalWithInterest: total,
+      monthlyAmount: monthly,
+      paidAmount: down + collected,
+      remainingAmount: Math.max(0, total - down - collected)
+    };
   }
-  if (sale) Object.assign(sale, common, { date: `${saleDate} (${sale.time || ''})`, unitPrice: cash / qty, totalPrice: cnt ? cnt.totalWithInterest : cash, paidImmediately: cnt ? cnt.downPayment : cash });
-  setStoredContracts(contracts); setStoredSales(sales);
-  closeModal('editSaleInvoiceModal'); refreshAllViews();
-  showToast('تم حفظ التعديلات وتحديث المخزن.', 'success');
+
+  if (sale) {
+    sales[saleIndex] = {
+      ...sale,
+      ...common,
+      date: `${saleDate} (${sale.time || ''})`,
+      unitPrice: qty ? cash / qty : 0,
+      totalPrice: cnt ? contracts[contractIndex].totalWithInterest : cash,
+      paidImmediately: cnt ? contracts[contractIndex].downPayment : cash
+    };
+  }
+
+  setStoredContracts(contracts);
+  setStoredSales(sales);
+
+  if (activeCustomerPhoneForProfile && baseRecord.customerPhone === activeCustomerPhoneForProfile) {
+    activeCustomerPhoneForProfile = String(phone);
+  }
+
+  closeModal('editSaleInvoiceModal');
+  refreshAllViews();
+  showToast('تم حفظ تعديلات الفاتورة ورقم الهاتف بنجاح.', 'success');
 }
 
 // =================== الموردين والمخزن والمصاريف والواتساب ===================
